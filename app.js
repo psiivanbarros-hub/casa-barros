@@ -124,14 +124,16 @@ function vAgenda(){const[y,m]=cur.split('-').map(Number),first=new Date(y,m-1,1)
   $('#dlist').innerHTML=loading()||(list.length?`<ul class="list">${list.map(t=>row(t,'day')).join('')}</ul>`:'<p class="empty">Nada marcado neste dia.</p>')}
 
 /* ---------- devocional ---------- */
-const DEV={dados:null,carregando:false,erro:'',inicio:'',lidos:new Set(),sel:0};
+const DEV={dados:null,carregando:false,erro:'',inicio:'',inicioOutro:'',lidos:new Set(),sel:0};
+const outroDe=p=>p==='ivan'?'joyce':'ivan';
 const devTotal=()=>DEV.dados?DEV.dados.length:112;
 const diasEntre=(a,b)=>Math.round((parse(b)-parse(a))/864e5);
-function devHoje(){if(!DEV.inicio)return 0;return Math.min(devTotal(),Math.max(1,diasEntre(DEV.inicio,today())+1))}
-async function loadDev(){if(!sb||!me)return;try{const[a,b]=await Promise.all([sb.from('dev_plano').select('inicio').eq('id','casal').maybeSingle(),sb.from('dev_lido').select('pessoa,n')]);
-  DEV.inicio=(a.data&&a.data.inicio)||'';DEV.lidos=new Set((b.data||[]).map(r=>r.pessoa+'|'+r.n));ls.set('casa.dev',{inicio:DEV.inicio,lidos:[...DEV.lidos]});
+function devDia(ini){if(!ini)return 0;return Math.min(devTotal(),Math.max(1,diasEntre(ini,today())+1))}
+function devHoje(){return devDia(DEV.inicio)}
+async function loadDev(){if(!sb||!me)return;try{const[a,b]=await Promise.all([sb.from('dev_plano').select('id,inicio'),sb.from('dev_lido').select('pessoa,n')]);
+  const pl=Object.fromEntries((a.data||[]).map(r=>[r.id,r.inicio]));DEV.inicio=pl[me]||'';DEV.inicioOutro=pl[outroDe(me)]||'';DEV.lidos=new Set((b.data||[]).map(r=>r.pessoa+'|'+r.n));ls.set('casa.dev',{me,inicio:DEV.inicio,inicioOutro:DEV.inicioOutro,lidos:[...DEV.lidos]});
   if(view==='dev'||view==='hoje')render()}catch(e){console.error(e)}}
-{const c=ls.get('casa.dev',null);if(c){DEV.inicio=c.inicio||'';DEV.lidos=new Set(c.lidos||[])}}
+{const c=ls.get('casa.dev',null);if(c&&c.me){DEV.inicio=c.inicio||'';DEV.inicioOutro=c.inicioOutro||'';DEV.lidos=new Set(c.lidos||[])}}
 async function devCarregar(){if(DEV.dados||DEV.carregando)return;DEV.carregando=true;DEV.erro='';if(view==='dev')vDev();
   try{const[{data:k,error},res]=await Promise.all([sb.rpc('chave_devocional'),fetch('dados/devocional.bin')]);if(error||!k)throw new Error('chave');if(!res.ok)throw new Error('arquivo');
     const buf=new Uint8Array(await res.arrayBuffer());const key=await crypto.subtle.importKey('raw',Uint8Array.from(atob(k),c=>c.charCodeAt(0)),'AES-GCM',false,['decrypt']);
@@ -145,8 +147,8 @@ const parasHtml=l=>l.map(p=>`<p>${esc(p)}</p>`).join('');
 function vDev(){const box=$('#devbox');if(!box)return;if(!me)return;
   if(!DEV.dados){box.innerHTML=DEV.erro?`<p class="empty">${esc(DEV.erro)}</p><button class="addrow" data-act="devretry">Tentar de novo</button>`:'<p class="empty">Abrindo o devocional…</p>';if(!DEV.erro)devCarregar();return}
   const tot=devTotal(),hj=devHoje();
-  if(!DEV.inicio){box.innerHTML=`<div class="hero devintro"><p class="sub" style="margin:0 0 4px">Devocional Glorify</p><p class="big">${tot} dias</p><p class="sub">4 temas, 16 semanas. Um devocional por dia, para vocês lerem juntos. Cada um marca quando leu e vê se o outro já leu.</p><button class="pri" data-act="devstart">Começar hoje com o Dia 1</button></div>`;return}
-  let n=DEV.sel||hj;n=Math.min(tot,Math.max(1,n));const d=DEV.dados[n-1],outro=me==='ivan'?'joyce':'ivan';
+  if(!DEV.inicio){box.innerHTML=`<div class="hero devintro"><p class="sub" style="margin:0 0 4px">Devocional Glorify</p><p class="big">${tot} dias</p><p class="sub">4 temas, 16 semanas. Um devocional por dia, no seu próprio ritmo: cada um tem o seu progresso. ${DEV.inicioOutro?esc(P[outroDe(me)])+' está no Dia '+devDia(DEV.inicioOutro)+'.':''}</p><button class="pri" data-act="devstart">Começar hoje com o Dia 1</button></div>`;return}
+  let n=DEV.sel||hj;n=Math.min(tot,Math.max(1,n));const d=DEV.dados[n-1],outro=outroDe(me),no=devDia(DEV.inicioOutro);
   const eu=DEV.lidos.has(me+'|'+n),ele=DEV.lidos.has(outro+'|'+n),nl=[...DEV.lidos].filter(x=>x.startsWith(me+'|')).length;
   const opts=DEV.dados.map(x=>`${x.dia===1?`<optgroup label="${esc('Tema '+x.temaN+' · Semana '+x.semana+': '+x.semanaTitulo)}">`:''}<option value="${x.n}" ${x.n===n?'selected':''}>${x.n===hj?'Hoje · ':''}Dia ${x.n}: ${esc(x.titulo)}</option>${x.dia===7?'</optgroup>':''}`).join('');
   box.innerHTML=`<div class="devnav"><button class="nav2" data-act="devprev" ${n<=1?'disabled':''} aria-label="Dia anterior">‹</button><div><b>Dia ${n} <small>de ${tot}</small></b><span>${n===hj?'Devocional de hoje':n<hj?'Dia anterior':'Ainda não chegou'}</span></div><button class="nav2" data-act="devnext" ${n>=tot?'disabled':''} aria-label="Próximo dia">›</button></div>
@@ -160,14 +162,14 @@ function vDev(){const box=$('#devbox');if(!box)return;if(!me)return;
      <div class="orac"><h3>Oração</h3>${parasHtml(d.oracao)}</div>
      ${d.extraTitulo?`<div class="leit"><p class="ref">${esc(d.extraTitulo)}</p>${parasHtml(d.extra)}</div>`:''}
    </article>
-   <div class="devfoot"><button class="pri devlido ${eu?'on':''}" data-act="devlido">${eu?'✓ Você leu':'Marcar como lido'}</button><span class="p-${outro}"><i></i>${esc(P[outro])} ${ele?'já leu':'ainda não leu'}</span></div>
+   <div class="devfoot"><button class="pri devlido ${eu?'on':''}" data-act="devlido">${eu?'✓ Você leu':'Marcar como lido'}</button><span class="p-${outro}"><i></i>${esc(P[outro])} ${no?(no===n?'está neste dia'+(ele?' e já leu':''):'está no Dia '+no):'ainda não começou'}${no!==n&&ele?' · já leu este':''}</span></div>
    <p class="nhint" style="text-align:center">Você leu ${nl} de ${tot} dias.</p>
    <label class="devir">Ir para outro dia<select id="devsel">${opts}</select></label>
    ${n!==hj?`<button class="link sm" data-act="devset">Usar o Dia ${n} como o devocional de hoje</button>`:''}`;
   $('#devsel').onchange=e=>{DEV.sel=+e.target.value;vDev();scrollTo(0,0)}}
 async function devAct(a){const n=DEV.sel||devHoje();
   if(a==='devretry'){DEV.erro='';return devCarregar()}
-  if(a==='devstart'||a==='devset'){const ini=a==='devstart'?today():addDays(today(),-(n-1));DEV.inicio=ini;DEV.sel=0;render();const{error}=await sb.from('dev_plano').upsert({id:'casal',inicio:ini,updated_at:new Date().toISOString()});if(error){toast('Não foi possível salvar.');loadDev()}else toast(a==='devstart'?'Bom começo! Dia 1 de hoje.':'Pronto, o Dia '+n+' é o de hoje.');return}
+  if(a==='devstart'||a==='devset'){const ini=a==='devstart'?today():addDays(today(),-(n-1));DEV.inicio=ini;DEV.sel=0;render();const{error}=await sb.from('dev_plano').upsert({id:me,inicio:ini,updated_at:new Date().toISOString()});if(error){toast('Não foi possível salvar.');loadDev()}else toast(a==='devstart'?'Bom começo! Dia 1 de hoje.':'Pronto, o Dia '+n+' é o de hoje.');return}
   if(a==='devprev'||a==='devnext'){DEV.sel=Math.min(devTotal(),Math.max(1,n+(a==='devnext'?1:-1)));vDev();scrollTo(0,0);return}
   if(a==='devhoje'){DEV.sel=0;vDev();scrollTo(0,0);return}
   if(a==='devlido'){const k=me+'|'+n,had=DEV.lidos.has(k);had?DEV.lidos.delete(k):DEV.lidos.add(k);vDev();
