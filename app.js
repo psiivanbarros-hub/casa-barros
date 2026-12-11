@@ -43,9 +43,9 @@ function clean(col,id,o){
   if(col==='sempre')return{id,t:String(o.t||''),ct:+o.ct||0};
   if(col==='contas')return{id,t:String(o.t||''),valor:Math.round((+o.valor||0)*100)/100,venc:D(o.venc),r:['m','a'].includes(o.r)?o.r:'',p:P3(o.p),n:String(o.n||''),pago:!!o.pago,pagoEm:+(o.pagoEm??o.pago_em)||0,ct:+o.ct||0,by};
   if(col==='mensagens')return{id,a:['ivan','joyce','claude','ia'].includes(o.a)?o.a:'ivan',by,t:String(o.t||'').slice(0,4000),ts:+o.ts||0,ch:Array.isArray(o.ch)?o.ch.slice(0,40).map(String):[]};
-  return{id,t:String(o.t||''),d:/^\d{4}-\d\d-\d\d$/.test(o.d)?o.d:'',h:/^\d\d:\d\d$/.test(o.h)?o.h:'',hf:/^\d\d:\d\d$/.test(o.hf)&&/^\d\d:\d\d$/.test(o.h)&&o.hf>o.h?o.hf:'',p:['ivan','joyce','ambos'].includes(o.p)?o.p:'ambos',c:String(o.c||''),r:['d','s','m'].includes(o.r)?o.r:'',av:/^(-|\d+(,\d+)*)?$/.test(o.av||'')?String(o.av||''):'',n:String(o.n||''),done:!!o.done,doneAt:+(o.doneAt??o.done_at)||0,ct:+o.ct||0,by};
+  return{id,t:String(o.t||''),d:/^\d{4}-\d\d-\d\d$/.test(o.d)?o.d:'',h:/^\d\d:\d\d$/.test(o.h)?o.h:'',hf:/^\d\d:\d\d$/.test(o.hf)&&/^\d\d:\d\d$/.test(o.h)&&o.hf>o.h?o.hf:'',p:['ivan','joyce','ambos'].includes(o.p)?o.p:'ambos',c:String(o.c||''),r:['d','s','m'].includes(o.r)?o.r:'',k:['t','e','te'].includes(o.k)?o.k:'te',av:/^(-|\d+(,\d+)*)?$/.test(o.av||'')?String(o.av||''):'',n:String(o.n||''),done:!!o.done,doneAt:+(o.doneAt??o.done_at)||0,ct:+o.ct||0,by};
 }
-const toRow=(col,o)=>col==='tarefas'?{id:o.id,t:o.t,d:o.d,h:o.h,hf:o.hf,av:o.av,p:o.p,c:o.c,r:o.r,n:o.n,done:o.done,done_at:o.doneAt,ct:o.ct,by:o.by,updated_at:new Date().toISOString()}
+const toRow=(col,o)=>col==='tarefas'?{id:o.id,t:o.t,d:o.d,h:o.h,hf:o.hf,av:o.av,k:o.k,p:o.p,c:o.c,r:o.r,n:o.n,done:o.done,done_at:o.doneAt,ct:o.ct,by:o.by,updated_at:new Date().toISOString()}
   :col==='compras'?{id:o.id,t:o.t,done:o.done,ct:o.ct,by:o.by}
   :col==='sempre'?{id:o.id,t:o.t,ct:o.ct}
   :col==='contas'?{id:o.id,t:o.t,valor:o.valor,venc:o.venc,r:o.r,p:o.p,n:o.n,pago:o.pago,pago_em:o.pagoEm,ct:o.ct,by:o.by,updated_at:new Date().toISOString()}
@@ -70,6 +70,7 @@ function avisar(tipo,ids){if(!ids.length)return;sb.functions.invoke('push',{body
 function toast(msg,undo){$('#toastMsg').textContent=msg;undoFn=undo||null;$('#undo').hidden=!undo;$('#toast').classList.add('on');clearTimeout(tt);tt=setTimeout(()=>$('#toast').classList.remove('on'),undo?6500:2800)}
 function setStatus(cls){$('#sync').className=cls||''}
 
+const isTask=t=>t.k!=='e',isEvent=t=>t.k!=='t';
 const mine=t=>who==='todos'||t.p===who||t.p==='ambos';
 const byTime=(a,b)=>(a.d||'9999').localeCompare(b.d||'9999')||(a.h||'99').localeCompare(b.h||'99')||a.ct-b.ct;
 function relDay(d){const td=today();if(d===td)return'Hoje';if(d===addDays(td,1))return'Amanhã';if(d===addDays(td,-1))return'Ontem';return fShort.format(parse(d)).replace(/\./g,'')}
@@ -86,12 +87,14 @@ function sec(title,list,ctx,cls){if(!list.length)return'';return`<h2 class="sec 
 const loading=()=>mode==='loading'?'<p class="empty">Carregando…</p>':'';
 
 function vHoje(){if(mode==='loading')return void($('#hoje').innerHTML=loading());
-  const td=today(),all=[...S.tarefas.values()].filter(mine);
+  const td=today(),todas=[...S.tarefas.values()].filter(mine),all=todas.filter(isTask);
+  const ag=todas.filter(t=>t.k==='e'&&t.d===td).sort(byTime);
   const over=all.filter(t=>!t.done&&t.d&&t.d<td).sort(byTime),tod=all.filter(t=>t.d===td).sort(byTime);
   const open=tod.filter(t=>!t.done),done=tod.filter(t=>t.done),n=tod.length,k=done.length;
   const shop=[...S.compras.values()].filter(x=>!x.done).length;
-  $('#hoje').innerHTML=`<div class="hero"><p class="big">${n?`${k} de ${n}`:'Dia livre'}</p><p class="sub">${n?(k===n?'tudo feito por hoje':'tarefas de hoje concluídas'):'nada marcado para hoje. Toque em + para adicionar.'}</p><div class="bar"><i style="width:${n?Math.round(k/n*100):0}%"></i></div></div>`
-   +sec('Atrasadas',over,'list','warn')+sec('Para hoje',open,'day')+sec('Feitas',done,'day')
+  $('#hoje').innerHTML=`<div class="hero"><p class="big">${n?`${k} de ${n}`:ag.length?`${ag.length} ${ag.length>1?'compromissos':'compromisso'}`:'Dia livre'}</p><p class="sub">${n?(k===n?'tudo feito por hoje':'tarefas de hoje concluídas'):ag.length?'na agenda de hoje, nenhuma tarefa':'nada marcado para hoje. Toque em + para adicionar.'}</p><div class="bar"><i style="width:${n?Math.round(k/n*100):0}%"></i></div></div>`
+   +(ag.length?`<h2 class="sec">Agenda de hoje <span>${ag.length}</span></h2><ul class="list">${ag.map(arow).join('')}</ul>`:'')
+   +sec('Atrasadas',over,'list','warn')+sec(ag.length?'Tarefas para hoje':'Para hoje',open,'day')+sec('Feitas',done,'day')
    +hojeCards(td)
    +`<button class="shopcard" data-go="compras"><span>${shop?`${shop} ${shop>1?'itens':'item'} na lista de compras`:'Lista de compras vazia'}</span><span aria-hidden="true">→</span></button>`}
 function hojeCards(td){let h=devCard();const wk=addDays(td,7);
@@ -101,7 +104,7 @@ function hojeCards(td){let h=devCard();const wk=addDays(td,7);
   return h}
 
 function vTarefas(){if(mode==='loading')return void($('#tlist').innerHTML=loading());
-  const td=today(),tm=addDays(td,1),wk=addDays(td,7);let all=[...S.tarefas.values()].filter(mine);
+  const td=today(),tm=addDays(td,1),wk=addDays(td,7);let all=[...S.tarefas.values()].filter(t=>mine(t)&&isTask(t));
   if(q){const s=norm(q);all=all.filter(t=>norm(t.t+' '+t.c+' '+t.n).includes(s))}
   const open=all.filter(t=>!t.done).sort(byTime);
   const done=all.filter(t=>t.done).sort((a,b)=>b.doneAt-a.doneAt).slice(0,50);
@@ -119,13 +122,13 @@ function vTarefas(){if(mode==='loading')return void($('#tlist').innerHTML=loadin
   document.querySelectorAll('#tlist details.later').forEach(el=>el.addEventListener('toggle',()=>{const m=prefs.meses||{};if(el.open)m[el.dataset.mes]=1;else delete m[el.dataset.mes];prefs.meses=m;savePrefs()}))}
 
 function vAgenda(){const[y,m]=cur.split('-').map(Number),first=new Date(y,m-1,1),start=(first.getDay()+6)%7,dim=new Date(y,m,0).getDate(),td=today();
-  const by={};for(const t of S.tarefas.values()){if(!t.d||!mine(t))continue;(by[t.d]=by[t.d]||[]).push(t)}
+  const by={};for(const t of S.tarefas.values()){if(!t.d||!mine(t)||!isEvent(t))continue;(by[t.d]=by[t.d]||[]).push(t)}
   let c='';for(let i=0;i<start;i++)c+='<span></span>';
   for(let d=1;d<=dim;d++){const s=`${y}-${pad(m)}-${pad(d)}`,l=by[s]||[];
-    c+=`<button class="day ${s===td?'td':''} ${s===sel?'sel':''}" data-day="${s}" aria-label="${fLong.format(parse(s))}, ${l.length} tarefas"><b>${d}</b><span class="dots">${l.slice(0,4).map(t=>`<i class="p-${t.p} ${t.done?'o':''}"></i>`).join('')}</span></button>`}
+    c+=`<button class="day ${s===td?'td':''} ${s===sel?'sel':''}" data-day="${s}" aria-label="${fLong.format(parse(s))}, ${l.length} compromissos"><b>${d}</b><span class="dots">${l.slice(0,4).map(t=>`<i class="p-${t.p} ${t.done?'o':''}"></i>`).join('')}</span></button>`}
   $('#mtitle').textContent=cap(fMonth.format(first));$('#grid').innerHTML=c;
   const list=(by[sel]||[]).sort(byTime);$('#dtitle').textContent=cap(fLong.format(parse(sel)));
-  $('#dlist').innerHTML=loading()||(list.length?`<ul class="list">${list.map(arow).join('')}</ul>`:'<p class="empty">Nada marcado neste dia.</p>')}
+  $('#dlist').innerHTML=loading()||(list.length?`<ul class="list">${list.map(arow).join('')}</ul>`:'<p class="empty">Nenhum compromisso neste dia. Toque em + para marcar.</p>')}
 
 /* ---------- devocional ---------- */
 const DEV={dados:null,carregando:false,erro:'',plano:{},lidos:new Set(),em:{},sel:0};
@@ -275,7 +278,7 @@ function vChat(){const box=$('#msgs');if(mode==='loading'){box.innerHTML=loading
   const mx=list.length?list[list.length-1].ts:0;if(mx>seen){seen=mx;ls.set('casa.seen',seen)}}
 
 function render(){$('#date').textContent=cap(fLong.format(new Date()));
-  const open=[...S.tarefas.values()].filter(t=>mine(t)&&!t.done&&t.d===today()).length;
+  const open=[...S.tarefas.values()].filter(t=>mine(t)&&isTask(t)&&!t.done&&t.d===today()).length;
   $('#dsub').textContent=mode==='loading'?'':open?`${open} ${open>1?'tarefas pendentes':'tarefa pendente'} hoje`:'Nenhuma pendência para hoje';
   document.querySelectorAll('[data-who]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.who===who));
   document.querySelectorAll('.view').forEach(v=>v.hidden=v.id!=='v-'+view);
@@ -306,11 +309,13 @@ $('#mia').addEventListener('click',()=>sendMsg(true));
 $('#min').addEventListener('input',grow);
 $('#min').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!matchMedia('(pointer:coarse)').matches){e.preventDefault();sendMsg(false)}});
 
-function openSheet(t,preset){editing=t?t.id:null;$('#stitle').textContent=t?'Editar tarefa':'Nova tarefa';$('#fdel').hidden=!t;
+let fmode='t';
+function openSheet(t,preset){editing=t?t.id:null;fmode=t?(t.k==='e'||(t.k==='te'&&view==='agenda')?'e':'t'):(view==='agenda'?'e':'t');const ev=fmode==='e';
+  $('#stitle').textContent=(t?'Editar ':'Nov'+(ev?'o ':'a '))+(ev?'compromisso':'tarefa');$('#fdel').hidden=!t;$('#fkw').hidden=!ev;$('#fk').checked=!!t&&t.k==='te';$('#ftl').firstChild.textContent=ev?'Compromisso':'O que fazer';
   $('#ft').value=t?t.t:'';$('#fd').value=t?t.d:(view==='agenda'?sel:view==='hoje'?today():'');$('#fh').value=t?t.h:'';$('#fhf').value=t?t.hf:'';avSet(t?avList(t):AVPAD);
   const p=t?t.p:(who==='todos'?'ambos':who);document.querySelectorAll('[name=fp]').forEach(r=>r.checked=r.value===p);
   $('#fc').value=t?(CATS.includes(t.c)?t.c:''):(preset&&preset.c)||'';$('#fr').value=t?t.r:'';$('#fn').value=t?t.n:'';
-  if(preset&&preset.ph){$('#ft').placeholder=preset.ph;$('#stitle').textContent=preset.title}else $('#ft').placeholder='Ex.: pagar a conta de luz';
+  if(preset&&preset.ph){$('#ft').placeholder=preset.ph;$('#stitle').textContent=preset.title}else $('#ft').placeholder=ev?'Ex.: consulta, aula, reunião':'Ex.: pagar a conta de luz';
   $('#sheet').hidden=false;setTimeout(()=>{if(!t)$('#ft').focus()},60)}
 function avSet(l){document.querySelectorAll('#fav [data-av]').forEach(b=>b.setAttribute('aria-pressed',l.includes(+b.dataset.av)));avHint()}
 function avGet(){return[...document.querySelectorAll('#fav [data-av][aria-pressed=true]')].map(b=>+b.dataset.av).sort((a,b)=>b-a)}
@@ -322,8 +327,10 @@ $('#f').addEventListener('submit',e=>{e.preventDefault();pkClose();const title=$
   const old=editing&&S.tarefas.get(editing),r=$('#fr').value;let d=$('#fd').value;if(r&&!d)d=today();
   const h=$('#fh').value,hf=$('#fhf').value;if(hf&&!h)return toast('Escolha a hora de início também.');if(hf&&hf<=h)return toast('O fim precisa ser depois do início.');
   const avs=avGet(),av=avs.length?(avs.join(',')===AVPAD.join(',')?'':avs.join(',')):'-';
-  const o={id:editing||uid(),t:title,d,h,hf,av,p:(document.querySelector('[name=fp]:checked')||{}).value||'ambos',c:$('#fc').value,r,n:$('#fn').value.trim(),done:old?old.done:false,doneAt:old?old.doneAt:0,ct:old?old.ct:Date.now(),by:old?old.by:me};
-  put('tarefas',o,{novo:!old});closeSheet();toast(old?'Tarefa atualizada':'Tarefa criada')});
+  if(fmode==='e'&&!d)return toast('Escolha o dia do compromisso.');
+  const k=fmode==='e'?($('#fk').checked?'te':'e'):(old?old.k:'t');
+  const o={id:editing||uid(),t:title,d,h,hf,av,k,p:(document.querySelector('[name=fp]:checked')||{}).value||'ambos',c:$('#fc').value,r,n:$('#fn').value.trim(),done:old?old.done:false,doneAt:old?old.doneAt:0,ct:old?old.ct:Date.now(),by:old?old.by:me};
+  put('tarefas',o,{novo:!old});closeSheet();toast(fmode==='e'?(old?'Compromisso atualizado':k==='te'?'Compromisso marcado e colocado nas tarefas':'Compromisso marcado'):(old?'Tarefa atualizada':'Tarefa criada'))});
 $('#fdel').addEventListener('click',()=>{const t=S.tarefas.get(editing);if(!t)return;del('tarefas',t.id);closeSheet();toast('Tarefa excluída',()=>put('tarefas',t))});
 $('#undo').addEventListener('click',()=>{const f=undoFn;undoFn=null;$('#toast').classList.remove('on');if(f)f()});
 $('#q').addEventListener('input',e=>{q=e.target.value;vTarefas()});
@@ -425,7 +432,7 @@ let shopQ=[],shopT;
 function onAdded(col,id){const o=S[col].get(id);if(!o||localIds.has(id))return;const quiet=pushOn;
   if(col==='mensagens'){if(o.a===me||o.by===me)return;if(view==='chat'&&!document.hidden)return;notify({who:o.a,title:P[o.a]+(o.by?' para '+P[o.by]:''),body:o.t,go:'chat'},quiet)}
   else if(col==='tarefas'){if(o.done||o.by===me||!forMe(o))return;
-    notify({who:o.by,title:o.by?P[o.by]+' criou uma tarefa':'Nova tarefa',body:`${o.t} · ${when(o)}`+(o.p==='ambos'?' · para os dois':' · para você'),go:o.d===today()?'hoje':'tarefas'},quiet)}
+    notify({who:o.by,title:o.by?P[o.by]+(o.k==='e'?' marcou um compromisso':' criou uma tarefa'):'Nova tarefa',body:`${o.t} · ${when(o)}`+(o.p==='ambos'?' · para os dois':' · para você'),go:o.k==='e'?'agenda':o.d===today()?'hoje':'tarefas'},quiet)}
   else if(col==='contas'){if(o.pago||o.by===me||!o.by)return;notify({who:o.by,title:P[o.by]+' adicionou uma conta',body:`${o.t} · ${money(o.valor)} · vence ${dm(o.venc)}`,go:'contas'},quiet)}
   else if(col==='compras'){if(o.done||o.by===me)return;shopQ.push(o);clearTimeout(shopT);
     shopT=setTimeout(()=>{const by=shopQ[0].by,nm=shopQ.map(x=>x.t);shopQ=[];notify({who:by,title:(by?P[by]+' adicionou':'Novo')+' na lista de compras',body:nm.slice(0,4).join(', ')+(nm.length>4?` e mais ${nm.length-4}`:''),go:'compras'},quiet)},2500)}}
@@ -482,12 +489,12 @@ function buildPrompt(q,hist){const now=new Date(),td=today(),wd=new Intl.DateTim
   const days=[...Array(14)].map((_,i)=>{const d=addDays(td,i);return wd.format(parse(d)).replace('.','').slice(0,3)+' '+d}).join(', ');
   const recent=Date.now()-864e5;
   const tasks=[...S.tarefas.values()].filter(t=>!t.done||t.doneAt>recent).sort(byTime).slice(0,60).map((t,i)=>{const k='t'+(i+1);IAMAP[k]=t.id;
-    return [k,t.t.slice(0,60),t.p,t.d||'',t.h||'',t.hf||'',t.c||'',t.r||'',t.done?'feita':'',t.n?t.n.slice(0,60):''].join('|').replace(/\|+$/,'')}).join('\n')||'(nenhuma)';
+    return [k,t.t.slice(0,60),t.k,t.p,t.d||'',t.h||'',t.hf||'',t.c||'',t.r||'',t.done?'feita':'',t.n?t.n.slice(0,60):''].join('|').replace(/\|+$/,'')}).join('\n')||'(nenhuma)';
   const shop=[...S.compras.values()].sort((a,b)=>a.ct-b.ct).slice(0,60).map((x,i)=>{const k='c'+(i+1);IAMAP[k]=x.id;return k+'|'+x.t.slice(0,40)+(x.done?'|carrinho':'')}).join('\n')||'(vazia)';
   const kont=[...S.contas.values()].filter(c=>!c.pago).sort(cntSort).slice(0,25).map((c,i)=>{const k='k'+(i+1);IAMAP[k]=c.id;return [k,c.t.slice(0,40),c.valor,c.venc,c.p,c.r].join('|').replace(/\|+$/,'')}).join('\n')||'(nenhuma)';
   return `Assistente do app de tarefas do casal ${P.ivan} (ivan) e ${P.joyce} (joyce). Pede: ${P[me]} (${me}); "eu/mim" = essa pessoa; sem ninguém citado = ambos.
 Agora: ${td} ${pad(now.getHours())}:${pad(now.getMinutes())}. Dias: ${days}. Dia da semana sem detalhe = próxima ocorrência, hoje incluído.
-Tarefas (id|título|p|data|hora início|hora fim|categoria|repete d/s/m|feita|nota):
+Tarefas e compromissos (id|título|tipo t=tarefa e=agenda te=os dois|p|data|hora início|hora fim|categoria|repete d/s/m|feita|nota):
 ${tasks}
 Compras (id|item|carrinho):
 ${shop}
@@ -495,13 +502,13 @@ Contas a pagar (id|conta|valor R$|vencimento|quem paga|repete m=mensal a=anual):
 ${kont}
 ${hist?`Chat recente:\n${hist}\nVocê foi chamado no chat: responda curto e leve.\n`:''}Pedido: «${q}»
 Responda apenas com o JSON, sem nenhum texto antes ou depois: {"resposta":"1 ou 2 frases em português, sem travessões","acoes":[...]}
-Ações: {"tipo":"criar_tarefa","t","d","h","hf","p","c","r","n"} (d AAAA-MM-DD, h início HH:MM, hf fim HH:MM se disser até quando, p ivan|joyce|ambos, c ${CATS.join('|')}, r d|s|m; omita campos vazios) | {"tipo":"atualizar_tarefa","id",só campos que mudam} | {"tipo":"concluir_tarefa","id"} | {"tipo":"excluir_tarefa","id"} | {"tipo":"adicionar_compra","t"} | {"tipo":"marcar_compra","id"} | {"tipo":"remover_compra","id"} | {"tipo":"criar_conta","t","valor":número,"venc":"AAAA-MM-DD","p","r":"m|a"} | {"tipo":"pagar_conta","id"}
+Ações: {"tipo":"criar_tarefa","t","k","d","h","hf","p","c","r","n"} (k: "e" compromisso de agenda com dia e hora marcados, como consulta, aula, reunião, viagem; "t" afazer do dia a dia; "te" só se pedirem nos dois; d AAAA-MM-DD, h início HH:MM, hf fim HH:MM se disser até quando, p ivan|joyce|ambos, c ${CATS.join('|')}, r d|s|m; omita campos vazios) | {"tipo":"atualizar_tarefa","id",só campos que mudam} | {"tipo":"concluir_tarefa","id"} | {"tipo":"excluir_tarefa","id"} | {"tipo":"adicionar_compra","t"} | {"tipo":"marcar_compra","id"} | {"tipo":"remover_compra","id"} | {"tipo":"criar_conta","t","valor":número,"venc":"AAAA-MM-DD","p","r":"m|a"} | {"tipo":"pagar_conta","id"}
 Regras: faça só o pedido. Boleto ou conta com valor = criar_conta. Itens de mercado vão para compras, um por ação. Pergunta: acoes vazio e responda o essencial. Só exclua se pedido claramente. Faltou dado essencial: pergunte, acoes vazio.`}
 
 function applyActions(acts){const undo=[],lines=[],novasT=[],novasC=[];
   for(const a of acts.slice(0,40)){if(!a||typeof a!=='object')continue;const id=IAMAP[a.id]||String(a.id||''),old=S.tarefas.get(id),it=S.compras.get(id);
-    if(a.tipo==='criar_tarefa'){const o=clean('tarefas',uid(),{...a,c:CATS.includes(a.c)?a.c:'',done:false,ct:Date.now(),by:me});if(!o.t.trim())continue;if(o.r&&!o.d)o.d=today();put('tarefas',o);novasT.push(o.id);undo.push(()=>del('tarefas',o.id));lines.push(`Nova tarefa: ${o.t} (${when(o)}, ${P[o.p]})`)}
-    else if(a.tipo==='atualizar_tarefa'&&old){const m={...old};for(const k of ['t','d','h','hf','p','c','r','n'])if(a[k]!==undefined)m[k]=a[k];if(m.c&&!CATS.includes(m.c))m.c=old.c;const o=clean('tarefas',old.id,m);if(!o.t.trim())continue;put('tarefas',o);undo.push(()=>put('tarefas',old));lines.push(`Alterada: ${o.t} (${when(o)}, ${P[o.p]})`)}
+    if(a.tipo==='criar_tarefa'){const o=clean('tarefas',uid(),{...a,k:['t','e','te'].includes(a.k)?a.k:'t',c:CATS.includes(a.c)?a.c:'',done:false,ct:Date.now(),by:me});if(!o.t.trim())continue;if(o.r&&!o.d)o.d=today();put('tarefas',o);novasT.push(o.id);undo.push(()=>del('tarefas',o.id));lines.push(`${o.k==='e'?'Na agenda':o.k==='te'?'Na agenda e nas tarefas':'Nova tarefa'}: ${o.t} (${when(o)}, ${P[o.p]})`)}
+    else if(a.tipo==='atualizar_tarefa'&&old){const m={...old};for(const k of ['t','k','d','h','hf','p','c','r','n'])if(a[k]!==undefined)m[k]=a[k];if(m.c&&!CATS.includes(m.c))m.c=old.c;const o=clean('tarefas',old.id,m);if(!o.t.trim())continue;put('tarefas',o);undo.push(()=>put('tarefas',old));lines.push(`Alterada: ${o.t} (${when(o)}, ${P[o.p]})`)}
     else if(a.tipo==='concluir_tarefa'&&old&&!old.done){undo.push(complete(old).undo);lines.push('Concluída: '+old.t)}
     else if(a.tipo==='excluir_tarefa'&&old){del('tarefas',id);undo.push(()=>put('tarefas',old));lines.push('Excluída: '+old.t)}
     else if(a.tipo==='adicionar_compra'){const t=String(a.t||'').trim().slice(0,80);if(!t)continue;const x={id:uid(),t,done:false,ct:Date.now(),by:me};put('compras',x);novasC.push(x.id);undo.push(()=>del('compras',x.id));lines.push('Na lista de compras: '+t)}

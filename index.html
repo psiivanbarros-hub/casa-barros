@@ -405,6 +405,7 @@ h2.sec+.list+details.later,.list+details.later{margin-top:26px}
 .ahora small{font-size:12px;font-weight:600;color:var(--mut);white-space:nowrap}
 .arow.done .tt{text-decoration:none}
 .arow.done .ahora{color:var(--mut);border-left-color:color-mix(in srgb,var(--pc) 40%,transparent)}
+#fkw[hidden]{display:none!important}
 .avset{border:0;padding:0;margin:0}.avset legend{font-size:13px;font-weight:600;color:var(--mut);margin-bottom:6px;padding:0}
 .avchips{display:flex;flex-wrap:wrap;gap:6px}
 .avchips button{min-height:38px;padding:0 13px;border-radius:99px;border:1.5px solid var(--line);background:#fff;font-size:14px;font-weight:600;color:var(--ink)}
@@ -420,14 +421,14 @@ h2.sec+.list+details.later,.list+details.later{margin-top:26px}
   <button class="tab" data-go="casa"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H18a1 1 0 0 1 1 1v2"/><path d="M4 7.5V18a2 2 0 0 0 2 2h13a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1H6.5A2.5 2.5 0 0 1 4 7.5z"/><circle cx="16" cy="14.5" r="1.3" fill="currentColor" stroke="none"/></svg>Contas</button>
   <button class="tab" data-go="chat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-9l-5 4v-4H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/></svg>Conversa<span class="badge" id="badge" hidden></span></button>
 </div></nav>
-<button id="fab" aria-label="Nova tarefa"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+<button id="fab" aria-label="Adicionar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
 <div class="toast" id="toast" role="status"><span id="toastMsg"></span><button id="undo">Desfazer</button></div>
 
 <div class="sheet" id="sheet" hidden>
   <div class="scrim" data-close></div>
   <form class="panel" id="f" autocomplete="off">
     <h2 id="stitle">Nova tarefa</h2>
-    <label>O que fazer<input id="ft" required maxlength="140" placeholder="Ex.: pagar a conta de luz"></label>
+    <label id="ftl">O que fazer<input id="ft" required maxlength="140" placeholder="Ex.: pagar a conta de luz"></label>
     <label>Dia<input type="date" id="fd"></label>
     <div class="two"><label>Começa às<input type="time" id="fh"></label><label>Termina às (opcional)<input type="time" id="fhf"></label></div>
     <fieldset class="avset"><legend>Avisar</legend><div class="avchips" id="fav">
@@ -439,6 +440,7 @@ h2.sec+.list+details.later,.list+details.later{margin-top:26px}
       <label class="p-ambos"><input type="radio" name="fp" value="ambos"><span>Os dois</span></label>
     </fieldset>
     <div class="two"><label>Categoria<select id="fc"></select></label><label>Repetir<select id="fr"></select></label></div>
+    <label class="sw" id="fkw" hidden><span>Também colocar em Tarefas</span><input type="checkbox" id="fk"></label>
     <label>Notas<textarea id="fn" rows="2" maxlength="1000"></textarea></label>
     <div class="acts"><button type="button" class="ghost danger" id="fdel">Excluir</button><button type="button" class="ghost" data-close>Cancelar</button><button class="pri">Salvar</button></div>
   </form>
@@ -552,6 +554,6 @@ h2.sec+.list+details.later,.list+details.later{margin-top:26px}
 <div id="travou" hidden><p>O app demorou para abrir.</p><button type="button" onclick="location.reload()">Recarregar</button></div>
 <script>setTimeout(function(){var d=document.getElementById('date');if(d&&!d.textContent)document.getElementById('travou').hidden=false},8000)</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="app.js?v=38"></script>
+<script src="app.js?v=39"></script>
 </body>
 </html>

@@ -93,9 +93,10 @@ async function evento(req: Request, body: { tipo?: string; ids?: string[]; de?: 
     const { data: rows } = await admin.from("tarefas").select("*").in("id", ids);
     const minhas = (rows ?? []).filter((r) => !r.done && (r.p === outro || r.p === "ambos"));
     if (!minhas.length) return json({ ok: 0 });
-    const title = minhas.length > 1 ? `${n[eu]} criou ${minhas.length} tarefas` : `${n[eu]} criou uma tarefa`;
+    const ev = minhas.every((r) => r.k === "e");
+    const title = minhas.length > 1 ? `${n[eu]} ${ev ? "marcou " + minhas.length + " compromissos" : "criou " + minhas.length + " tarefas"}` : `${n[eu]} ${ev ? "marcou um compromisso" : "criou uma tarefa"}`;
     const bodyTxt = minhas.slice(0, 4).map((r) => `${r.t} (${quando(r.d, r.h)})`).join(", ");
-    return json({ ok: await enviar([outro], { title, body: bodyTxt, url: "./#tarefas", tag: "tarefa-" + ids[0] }) });
+    return json({ ok: await enviar([outro], { title, body: bodyTxt, url: ev ? "./#agenda" : "./#tarefas", tag: "tarefa-" + ids[0] }) });
   }
   if (body.tipo === "compra") {
     const { data: rows } = await admin.from("compras").select("t").in("id", ids);
@@ -139,7 +140,7 @@ async function lembretes() {
       const quando = at - off;
       if (agora >= quando && agora < quando + 10 && await marcar(`${r.id}|${r.d}|${r.h}|av${off}`)) {
         const title = off === 0 ? "Agora: " + r.t : off === 1440 ? `Amanhã às ${r.h}: ${r.t}` : off >= 60 ? `Em ${off / 60} ${off === 60 ? "hora" : "horas"}: ${r.t}` : `Em ${off} min: ${r.t}`;
-        ok += await enviar(alvo, { title, body: `${faixa}, ${para}.`, url: "./#hoje", tag: "lembrete-" + r.id + "-" + off });
+        ok += await enviar(alvo, { title, body: `${faixa}, ${para}.`, url: r.k === "e" ? "./#agenda" : "./#hoje", tag: "lembrete-" + r.id + "-" + off });
       }
     }
   }
