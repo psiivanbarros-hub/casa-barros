@@ -188,6 +188,8 @@ details.old{margin-top:20px}details.old summary{cursor:pointer;color:var(--mut);
     <div id="casa"></div>
   </section>
 
+  <section class="view" id="v-dev" hidden><div id="devbox"></div></section>
+
   <section class="view" id="v-chat" hidden>
     <div id="msgs"></div>
     <div class="comp"><div class="wrap">
@@ -202,8 +204,10 @@ details.old{margin-top:20px}details.old summary{cursor:pointer;color:var(--mut);
 
 <style>
 .tabs{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:5}
-.tabs .wrap{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));padding-inline:max(2vw,6px)}
-.tab{font-size:11.5px!important;letter-spacing:-.1px}
+.tabs .wrap{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));padding-inline:max(1.5vw,4px)}
+.tab{font-size:10px!important;letter-spacing:-.3px;white-space:nowrap}
+[data-v=dev] .chips,[data-v=dev] .askwrap{display:none}
+@media(min-width:420px){.tab{font-size:11.5px!important;letter-spacing:-.1px}}
 .tab{position:relative}
 .badge{position:absolute;top:8px;left:calc(50% + 6px);min-width:18px;height:18px;border-radius:9px;background:var(--acc);color:#fff;font-size:11px;font-weight:700;display:grid;place-items:center;padding:0 5px}
 .tab{min-height:64px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:12px;font-weight:600;color:var(--mut)}
@@ -359,6 +363,31 @@ details.later summary span{flex:1}
 details.later summary em{font-style:normal;font-weight:500;font-size:13px;color:var(--mut);margin-left:auto}
 details.later[open]{padding-bottom:6px}details.later h2.sec:first-of-type{margin-top:4px}
 h2.sec+.list+details.later,.list+details.later{margin-top:26px}
+.dcard{margin-top:12px!important;color:var(--am)!important;text-align:left}
+.dcard span:first-child{display:flex;flex-direction:column;padding:10px 0}.dcard small{font-weight:500;color:var(--mut);font-size:13px}
+.dcard.ok{color:var(--shop)!important}
+.devintro .pri{margin-top:14px;width:100%}
+.devnav{display:flex;align-items:center;justify-content:space-between;margin-top:16px;background:var(--card);border-radius:16px;padding:6px}
+.devnav div{text-align:center;display:flex;flex-direction:column}.devnav b{font-size:18px;font-weight:800}.devnav b small{font-size:13px;color:var(--mut);font-weight:600}
+.devnav span{font-size:12px;color:var(--mut);font-weight:600}.devnav .nav2:disabled{opacity:.3}
+.devtema{font-size:13px;color:var(--mut);font-weight:600;margin:12px 0 0;text-align:center}
+.devtxt{margin-top:8px}
+.devtxt p{font-family:"New York",ui-serif,Georgia,serif;font-size:18px;line-height:1.7;margin:0 0 14px;color:var(--ink)}
+.devtxt blockquote{margin:22px 0 8px;padding:0 0 0 16px;border-left:3px solid var(--am)}
+.devtxt blockquote p{font-style:italic;font-size:17px;color:#4a4350;margin-bottom:4px}
+.devtxt cite{font-style:normal;font-size:13px;font-weight:700;color:var(--am)}
+.devtxt h2{font-size:28px;line-height:1.15;font-weight:800;margin:22px 0 14px;text-wrap:balance}
+.devtxt h3{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--acc);margin:26px 0 10px}
+.devtxt .leit{background:var(--card);border-radius:16px;padding:16px 18px 4px;margin:8px 0}
+.devtxt .leit .ref{font-family:inherit;font-size:13px;font-weight:800;letter-spacing:.06em;color:var(--iv);margin-bottom:8px}
+.devtxt .leit p{font-size:17px}
+.devtxt .orac{background:color-mix(in srgb,var(--am) 10%,#fff);border:1.5px solid color-mix(in srgb,var(--am) 30%,transparent);border-radius:16px;padding:4px 18px 2px;margin-top:22px}
+.devtxt .orac h3{color:var(--am)}
+.devfoot{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:24px 0 8px}
+.devlido.on{background:var(--shop)}
+.devfoot span{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;color:var(--mut)}.devfoot span i{width:10px;height:10px;border-radius:50%;background:var(--pc)}
+.devir{display:grid;gap:6px;font-size:13px;font-weight:600;color:var(--mut);margin:22px 0 6px}
+.devir select{min-height:48px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);padding:0 12px;font-size:15px;color:var(--ink);width:100%}
 .lstrip{height:12px;border-radius:6px;background:#efe4d6 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='12'%3E%3Cpath d='M6 0l6 6-6 6-6-6z' fill='%23c63a31'/%3E%3Cpath d='M18 0l6 6-6 6-6-6z' fill='%23c9a45c'/%3E%3Cpath d='M30 0l6 6-6 6-6-6z' fill='%232a8594'/%3E%3Cpath d='M42 0l6 6-6 6-6-6z' fill='%23fcfaf7'/%3E%3C/svg%3E") repeat-x}
 </style>
 <nav class="tabs" aria-label="Seções"><div class="wrap">
@@ -367,6 +396,7 @@ h2.sec+.list+details.later,.list+details.later{margin-top:26px}
   <button class="tab" data-go="agenda"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Agenda</button>
   <button class="tab" data-go="compras"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 8H6"/><circle cx="10" cy="20.5" r="1"/><circle cx="17" cy="20.5" r="1"/></svg>Compras</button>
   <button class="tab" data-go="casa"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H18a1 1 0 0 1 1 1v2"/><path d="M4 7.5V18a2 2 0 0 0 2 2h13a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1H6.5A2.5 2.5 0 0 1 4 7.5z"/><circle cx="16" cy="14.5" r="1.3" fill="currentColor" stroke="none"/></svg>Contas</button>
+  <button class="tab" data-go="dev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.5C10.5 5 8 4.5 4 4.5v14c4 0 6.5.5 8 2 1.5-1.5 4-2 8-2v-14c-4 0-6.5.5-8 2z"/><path d="M12 6.5v14"/></svg>Devocional</button>
   <button class="tab" data-go="chat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-9l-5 4v-4H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/></svg>Conversa<span class="badge" id="badge" hidden></span></button>
 </div></nav>
 <button id="fab" aria-label="Nova tarefa">+</button>
@@ -485,6 +515,6 @@ h2.sec+.list+details.later,.list+details.later{margin-top:26px}
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="app.js?v=22"></script>
+<script src="app.js?v=24"></script>
 </body>
 </html>

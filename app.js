@@ -90,7 +90,7 @@ function vHoje(){if(mode==='loading')return void($('#hoje').innerHTML=loading())
    +sec('Atrasadas',over,'list','warn')+sec('Para hoje',open,'day')+sec('Feitas',done,'day')
    +hojeCards(td)
    +`<button class="shopcard" data-go="compras"><span>${shop?`${shop} ${shop>1?'itens':'item'} na lista de compras`:'Lista de compras vazia'}</span><span aria-hidden="true">→</span></button>`}
-function hojeCards(td){let h='';const wk=addDays(td,7);
+function hojeCards(td){let h=devCard();const wk=addDays(td,7);
   const ks=[...S.contas.values()].filter(c=>!c.pago&&c.venc&&c.venc<=wk).sort(cntSort);
   if(ks.length){const late=ks.filter(c=>c.venc<td).length,tot=ks.reduce((s,c)=>s+c.valor,0);
     h+=`<button class="shopcard kcard ${late?'warn':''}" data-go="contas"><span>${late?`${late} ${late>1?'contas atrasadas':'conta atrasada'}`:`${ks.length} ${ks.length>1?'contas vencem':'conta vence'} até ${dm(wk)}`} · ${money(tot)}<small>${esc(ks.slice(0,3).map(c=>c.t+' '+dm(c.venc)).join(', '))}</small></span><span aria-hidden="true">→</span></button>`}
@@ -122,6 +122,56 @@ function vAgenda(){const[y,m]=cur.split('-').map(Number),first=new Date(y,m-1,1)
   $('#mtitle').textContent=cap(fMonth.format(first));$('#grid').innerHTML=c;
   const list=(by[sel]||[]).sort(byTime);$('#dtitle').textContent=cap(fLong.format(parse(sel)));
   $('#dlist').innerHTML=loading()||(list.length?`<ul class="list">${list.map(t=>row(t,'day')).join('')}</ul>`:'<p class="empty">Nada marcado neste dia.</p>')}
+
+/* ---------- devocional ---------- */
+const DEV={dados:null,carregando:false,erro:'',inicio:'',lidos:new Set(),sel:0};
+const devTotal=()=>DEV.dados?DEV.dados.length:112;
+const diasEntre=(a,b)=>Math.round((parse(b)-parse(a))/864e5);
+function devHoje(){if(!DEV.inicio)return 0;return Math.min(devTotal(),Math.max(1,diasEntre(DEV.inicio,today())+1))}
+async function loadDev(){if(!sb||!me)return;try{const[a,b]=await Promise.all([sb.from('dev_plano').select('inicio').eq('id','casal').maybeSingle(),sb.from('dev_lido').select('pessoa,n')]);
+  DEV.inicio=(a.data&&a.data.inicio)||'';DEV.lidos=new Set((b.data||[]).map(r=>r.pessoa+'|'+r.n));ls.set('casa.dev',{inicio:DEV.inicio,lidos:[...DEV.lidos]});
+  if(view==='dev'||view==='hoje')render()}catch(e){console.error(e)}}
+{const c=ls.get('casa.dev',null);if(c){DEV.inicio=c.inicio||'';DEV.lidos=new Set(c.lidos||[])}}
+async function devCarregar(){if(DEV.dados||DEV.carregando)return;DEV.carregando=true;DEV.erro='';if(view==='dev')vDev();
+  try{const[{data:k,error},res]=await Promise.all([sb.rpc('chave_devocional'),fetch('dados/devocional.bin')]);if(error||!k)throw new Error('chave');if(!res.ok)throw new Error('arquivo');
+    const buf=new Uint8Array(await res.arrayBuffer());const key=await crypto.subtle.importKey('raw',Uint8Array.from(atob(k),c=>c.charCodeAt(0)),'AES-GCM',false,['decrypt']);
+    const gz=await crypto.subtle.decrypt({name:'AES-GCM',iv:buf.slice(0,12)},key,buf.slice(12));
+    const txt=await new Response(new Blob([gz]).stream().pipeThrough(new DecompressionStream('gzip'))).text();DEV.dados=JSON.parse(txt)}
+  catch(e){console.error(e);DEV.erro=navigator.onLine?'Não foi possível abrir o devocional agora. Tente de novo.':'Sem internet para abrir o devocional.'}
+  finally{DEV.carregando=false;render()}}
+function devCard(){const n=devHoje();if(!n)return'';const lido=DEV.lidos.has(me+'|'+n),d=DEV.dados&&DEV.dados[n-1];
+  return`<button class="shopcard dcard ${lido?'ok':''}" data-go="dev"><span><b>${lido?'✓ ':''}Devocional · Dia ${n}</b><small>${d?esc(d.titulo):'Toque para ler o de hoje'}</small></span><span aria-hidden="true">→</span></button>`}
+const parasHtml=l=>l.map(p=>`<p>${esc(p)}</p>`).join('');
+function vDev(){const box=$('#devbox');if(!box)return;if(!me)return;
+  if(!DEV.dados){box.innerHTML=DEV.erro?`<p class="empty">${esc(DEV.erro)}</p><button class="addrow" data-act="devretry">Tentar de novo</button>`:'<p class="empty">Abrindo o devocional…</p>';if(!DEV.erro)devCarregar();return}
+  const tot=devTotal(),hj=devHoje();
+  if(!DEV.inicio){box.innerHTML=`<div class="hero devintro"><p class="sub" style="margin:0 0 4px">Devocional Glorify</p><p class="big">${tot} dias</p><p class="sub">4 temas, 16 semanas. Um devocional por dia, para vocês lerem juntos. Cada um marca quando leu e vê se o outro já leu.</p><button class="pri" data-act="devstart">Começar hoje com o Dia 1</button></div>`;return}
+  let n=DEV.sel||hj;n=Math.min(tot,Math.max(1,n));const d=DEV.dados[n-1],outro=me==='ivan'?'joyce':'ivan';
+  const eu=DEV.lidos.has(me+'|'+n),ele=DEV.lidos.has(outro+'|'+n),nl=[...DEV.lidos].filter(x=>x.startsWith(me+'|')).length;
+  const opts=DEV.dados.map(x=>`${x.dia===1?`<optgroup label="${esc('Tema '+x.temaN+' · Semana '+x.semana+': '+x.semanaTitulo)}">`:''}<option value="${x.n}" ${x.n===n?'selected':''}>${x.n===hj?'Hoje · ':''}Dia ${x.n}: ${esc(x.titulo)}</option>${x.dia===7?'</optgroup>':''}`).join('');
+  box.innerHTML=`<div class="devnav"><button class="nav2" data-act="devprev" ${n<=1?'disabled':''} aria-label="Dia anterior">‹</button><div><b>Dia ${n} <small>de ${tot}</small></b><span>${n===hj?'Devocional de hoje':n<hj?'Dia anterior':'Ainda não chegou'}</span></div><button class="nav2" data-act="devnext" ${n>=tot?'disabled':''} aria-label="Próximo dia">›</button></div>
+   <p class="devtema">Tema ${d.temaN}: ${esc(d.tema)} · Semana ${d.semana}: ${esc(d.semanaTitulo)}</p>
+   ${n!==hj?`<button class="link sm" data-act="devhoje">Voltar para o de hoje (Dia ${hj})</button>`:''}
+   <article class="devtxt">
+     <blockquote><p>${esc(d.epigrafe)}</p><cite>${esc(d.autor)}</cite></blockquote>
+     <h2>${esc(d.titulo)}</h2>
+     <div class="leit"><p class="ref">${esc(d.ref)}</p>${parasHtml(d.leitura)}</div>
+     <h3>Devocional</h3>${parasHtml(d.texto)}
+     <div class="orac"><h3>Oração</h3>${parasHtml(d.oracao)}</div>
+     ${d.extraTitulo?`<div class="leit"><p class="ref">${esc(d.extraTitulo)}</p>${parasHtml(d.extra)}</div>`:''}
+   </article>
+   <div class="devfoot"><button class="pri devlido ${eu?'on':''}" data-act="devlido">${eu?'✓ Você leu':'Marcar como lido'}</button><span class="p-${outro}"><i></i>${esc(P[outro])} ${ele?'já leu':'ainda não leu'}</span></div>
+   <p class="nhint" style="text-align:center">Você leu ${nl} de ${tot} dias.</p>
+   <label class="devir">Ir para outro dia<select id="devsel">${opts}</select></label>
+   ${n!==hj?`<button class="link sm" data-act="devset">Usar o Dia ${n} como o devocional de hoje</button>`:''}`;
+  $('#devsel').onchange=e=>{DEV.sel=+e.target.value;vDev();scrollTo(0,0)}}
+async function devAct(a){const n=DEV.sel||devHoje();
+  if(a==='devretry'){DEV.erro='';return devCarregar()}
+  if(a==='devstart'||a==='devset'){const ini=a==='devstart'?today():addDays(today(),-(n-1));DEV.inicio=ini;DEV.sel=0;render();const{error}=await sb.from('dev_plano').upsert({id:'casal',inicio:ini,updated_at:new Date().toISOString()});if(error){toast('Não foi possível salvar.');loadDev()}else toast(a==='devstart'?'Bom começo! Dia 1 de hoje.':'Pronto, o Dia '+n+' é o de hoje.');return}
+  if(a==='devprev'||a==='devnext'){DEV.sel=Math.min(devTotal(),Math.max(1,n+(a==='devnext'?1:-1)));vDev();scrollTo(0,0);return}
+  if(a==='devhoje'){DEV.sel=0;vDev();scrollTo(0,0);return}
+  if(a==='devlido'){const k=me+'|'+n,had=DEV.lidos.has(k);had?DEV.lidos.delete(k):DEV.lidos.add(k);vDev();
+    const q=had?sb.from('dev_lido').delete().eq('pessoa',me).eq('n',n):sb.from('dev_lido').upsert({pessoa:me,n,em:Date.now()});const{error}=await q;if(error){toast('Não foi possível salvar.');loadDev()}else if(!had)toast('Leitura marcada. Bom dia de fé!')}}
 
 /* ---------- compras: seções e de sempre ---------- */
 const SECS=[
@@ -205,13 +255,13 @@ function render(){$('#date').textContent=cap(fLong.format(new Date()));
   document.querySelectorAll('[data-who]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.who===who));
   document.querySelectorAll('.view').forEach(v=>v.hidden=v.id!=='v-'+view);
   document.querySelectorAll('.tab').forEach(b=>b.dataset.go===view?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
-  $('#fab').hidden=view==='compras'||view==='chat'||view==='casa';document.body.dataset.v=view;
+  $('#fab').hidden=view==='compras'||view==='chat'||view==='casa'||view==='dev';document.body.dataset.v=view;
   const un=me?[...S.mensagens.values()].filter(m=>m.ts>seen&&m.a!==me&&!(m.by===me&&(m.a==='ia'||m.a==='claude'))).length:0;
   $('#badge').hidden=!un||view==='chat';$('#badge').textContent=un>9?'9+':un;
-  ({hoje:vHoje,tarefas:vTarefas,agenda:vAgenda,compras:vCompras,casa:vCasa,chat:vChat})[view]();
+  ({hoje:vHoje,tarefas:vTarefas,agenda:vAgenda,compras:vCompras,casa:vCasa,dev:vDev,chat:vChat})[view]();
   if(!$('#ssemp').hidden)renderSempre()}
 
-function go(v){if(v==='contas'||v==='cecilia')v='casa';if(!['hoje','tarefas','agenda','compras','casa','chat'].includes(v))v='hoje';view=v;forceBottom=v==='chat';if(location.hash!=='#'+v)try{history.replaceState(null,'','#'+v)}catch(e){}if(v!=='chat')scrollTo(0,0);render()}
+function go(v){if(v==='contas'||v==='cecilia')v='casa';if(v==='devocional')v='dev';if(!['hoje','tarefas','agenda','compras','casa','dev','chat'].includes(v))v='hoje';view=v;forceBottom=v==='chat';if(location.hash!=='#'+v)try{history.replaceState(null,'','#'+v)}catch(e){}if(v!=='chat')scrollTo(0,0);render()}
 
 function complete(t){
   if(t.r&&t.d){const nx={...t,id:uid(),d:nextDate(t.d,t.r),done:false,doneAt:0,ct:Date.now()};
@@ -300,6 +350,7 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-act],[dat
   if(el.dataset.who){who=el.dataset.who;savePrefs();return render()}
   if(el.dataset.day){sel=el.dataset.day;return vAgenda()}
   const id=el.closest('li')?.dataset.id,a=el.dataset.act,li=el.closest('li');
+  if(a&&a.startsWith('dev'))return devAct(a);
   if(a==='knew')return openConta(null);if(a==='kedit')return openConta(S.contas.get(li.dataset.cid));if(a==='kpay')return payConta(li.dataset.cid);
   if(a==='cfav'){const x=S.compras.get(id);if(!x)return;const f=isSempre(x.t);if(f){del('sempre',f.id);toast('Saiu dos de sempre',()=>put('sempre',f))}else{addSempre(x.t);toast('Salvo nos de sempre')}return}
   if(a==='toggle')toggle(id);else if(a==='edit')openSheet(S.tarefas.get(id));
@@ -496,7 +547,7 @@ $('#fotoin').addEventListener('change',async e=>{const f=e.target.files&&e.targe
 let channel=null,loadingAll=false;
 async function loadAll(){if(!sb||loadingAll)return;loadingAll=true;
   try{const[t,c,m,k,se]=await Promise.all([sb.from('tarefas').select('*'),sb.from('compras').select('*'),sb.from('mensagens').select('*').order('ts',{ascending:false}).limit(300),sb.from('contas').select('*'),sb.from('sempre').select('*')]);
-    const er=[t,c,m,k,se].find(x=>x.error);if(er)throw er.error;
+    const er=[t,c,m,k,se].find(x=>x.error);if(er)throw er.error;loadDev();
     for(const[col,res]of[['tarefas',t],['compras',c],['mensagens',m],['contas',k],['sempre',se]]){const old=S[col];const nw=new Map();for(const r of res.data)nw.set(r.id,clean(col,r.id,r));
       if(mode!=='loading')for(const id of nw.keys())if(!old.has(id)&&greeted)setTimeout(()=>onAdded(col,id),0);S[col]=nw}
     mode='db';setStatus('ok');render();saveCache();greet()}
@@ -505,6 +556,7 @@ async function loadAll(){if(!sb||loadingAll)return;loadingAll=true;
 function subscribe(){if(channel)sb.removeChannel(channel);
   const h=col=>p=>{if(p.eventType==='DELETE'){if(p.old&&p.old.id)S[col].delete(p.old.id)}else{const o=clean(col,p.new.id,p.new),nw=!S[col].has(o.id);S[col].set(o.id,o);if(p.eventType==='INSERT'&&nw)onAdded(col,o.id)}saveCache();render()};
   channel=sb.channel('casa');for(const col of ['tarefas','compras','mensagens','contas','sempre'])channel.on('postgres_changes',{event:'*',schema:'public',table:col},h(col));
+  for(const tb of ['dev_plano','dev_lido'])channel.on('postgres_changes',{event:'*',schema:'public',table:tb},()=>loadDev());
   channel.subscribe(st=>{if(st==='SUBSCRIBED')setStatus('ok');else if(st==='CHANNEL_ERROR'||st==='TIMED_OUT'||st==='CLOSED')setStatus('warn')})}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&me){loadAll();if(!channel||channel.state!=='joined')subscribe()}});
 addEventListener('online',()=>{if(me){loadAll();subscribe()}});
@@ -533,7 +585,7 @@ $('#lform').addEventListener('submit',async e=>{e.preventDefault();const email=$
   catch(x){err.textContent='Sem conexão. Tente de novo.'}
   finally{$('#lgo').disabled=false}});
 $('#sair').addEventListener('click',async()=>{$('#nc').hidden=true;await pushDisable();if(channel)sb.removeChannel(channel);channel=null;await sb.auth.signOut();
-  for(const k of ['casa.cache','casa.foto','casa.nlog'])try{localStorage.removeItem(k)}catch(e){}for(const c in S)S[c].clear();me='';nlog=[];bellCount();showPhoto(null);lset('entrar');showLogin()});
+  for(const k of ['casa.cache','casa.foto','casa.nlog','casa.dev'])try{localStorage.removeItem(k)}catch(e){}for(const c in S)S[c].clear();me='';nlog=[];bellCount();showPhoto(null);lset('entrar');showLogin()});
 
 /* ---------- seletores de data e hora no computador (no iPhone fica o nativo do iOS) ---------- */
 const touchIOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
