@@ -285,7 +285,7 @@ details.old{margin-top:20px}details.old summary{cursor:pointer;color:var(--mut);
 .subseg button[aria-pressed=true]{background:#fff;color:var(--ink);box-shadow:0 1px 4px #2b25301f}
 .big small{font-size:16px;font-weight:600;color:var(--mut)}
 .addrow{width:100%;margin-top:14px;min-height:50px;border-radius:14px;border:1.5px dashed color-mix(in srgb,var(--acc) 45%,transparent);color:var(--acc);font-weight:700}
-.val{flex:none;font-weight:700;font-size:15px;font-variant-numeric:tabular-nums}
+.val{flex:none;font-weight:700;font-size:15px}
 .conta.done .val{color:var(--mut);font-weight:500}
 .conta.late .meta{color:var(--acc);font-weight:600}
 .cbtns{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:8px;margin-top:14px}
@@ -322,23 +322,23 @@ details.old{margin-top:20px}details.old summary{cursor:pointer;color:var(--mut);
 .hsi .pkbtn{width:96px}
 .pkpop{position:fixed;z-index:60;width:272px;background:rgba(252,250,247,.97);-webkit-backdrop-filter:blur(20px) saturate(1.5);backdrop-filter:blur(20px) saturate(1.5);border-radius:16px;box-shadow:0 18px 44px #2b253040,0 0 0 1px #2b253014;padding:12px;display:grid;gap:10px;animation:pkin .14s ease-out;font-size:15px}
 @keyframes pkin{from{opacity:0;transform:translateY(-4px) scale(.98)}}
-.pktxt{width:100%;min-height:42px;border-radius:10px;border:1.5px solid var(--line);background:#fff;padding:0 12px;font-size:20px;font-weight:700;text-align:center;font-variant-numeric:tabular-nums;color:var(--ink)}
+.pktxt{width:100%;min-height:42px;border-radius:10px;border:1.5px solid var(--line);background:#fff;padding:0 12px;font-size:20px;font-weight:700;text-align:center;color:var(--ink)}
 .pktxt:focus{outline:none;border-color:var(--acc)}.pktxt.bad{border-color:#e09a2a}
 .pkchips{display:flex;flex-wrap:wrap;gap:6px}
-.pkchips button{min-height:32px;padding:0 10px;border-radius:99px;background:#fff;border:1px solid var(--line);font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
+.pkchips button{min-height:32px;padding:0 10px;border-radius:99px;background:#fff;border:1px solid var(--line);font-size:13px;font-weight:600}
 .pkchips button:hover{border-color:var(--acc);color:var(--acc)}.pkchips button.on{background:var(--acc);border-color:var(--acc);color:#fff}
 .pkcols{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:4px;background:#fff;border-radius:12px;border:1px solid var(--line);padding:4px}
 .pksep{font-weight:800;color:var(--mut)}
 .pkcol{height:168px;overflow-y:auto;scroll-snap-type:y proximity;overscroll-behavior:contain;display:grid;gap:2px;align-content:start;scrollbar-width:none;padding:60px 0}
 .pkcol::-webkit-scrollbar{display:none}
-.pkcol button{min-height:34px;border-radius:8px;font-size:17px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--mut);scroll-snap-align:center}
+.pkcol button{min-height:34px;border-radius:8px;font-size:17px;font-weight:600;color:var(--mut);scroll-snap-align:center}
 .pkcol button:hover{background:var(--card);color:var(--ink)}.pkcol button.on{background:var(--acc);color:#fff}
 .pkfoot{display:flex;justify-content:space-between;align-items:center}.pkfoot .pri{min-height:38px;padding:0 18px;border-radius:10px}
 .pkmh{display:flex;justify-content:space-between;align-items:center}.pkmh b{font-size:15px}
 .pknav{width:34px;height:34px;border-radius:50%;font-size:20px;color:var(--mut)}.pknav:hover{background:var(--card)}
 .pkwk,.pkgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center}
 .pkwk{font-size:11px;font-weight:700;color:var(--mut)}
-.pkgrid button{height:34px;border-radius:50%;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
+.pkgrid button{height:34px;border-radius:50%;font-size:14px;font-weight:600}
 .pkgrid button:hover{background:var(--card)}.pkgrid button.td{color:var(--acc);font-weight:800}.pkgrid button.on{background:var(--acc);color:#fff}
 .askwrap{position:relative;margin-bottom:6px}.askwrap .askbar{margin-bottom:0;padding-right:62px}
 .askmic{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:44px;height:44px;border-radius:50%;background:color-mix(in srgb,var(--acc) 12%,#fff);color:var(--acc);display:grid;place-items:center}
@@ -400,7 +400,7 @@ h2.sec+.list+details.later,.list+details.later{margin-top:26px}
 .logo[aria-expanded=true]{box-shadow:0 0 0 4px color-mix(in srgb,var(--acc) 22%,transparent)}
 #travou{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:50;background:#2b2530;color:#fff;border-radius:16px;padding:10px 10px 10px 18px;display:flex;align-items:center;gap:12px;font-size:15px}
 #travou p{margin:0}#travou button{background:var(--acc);color:#fff;font-weight:700;border-radius:10px;min-height:40px;padding:0 14px}
-.arow{gap:14px}.ahora{flex:none;width:74px;align-self:center;min-height:38px;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;padding-left:10px;border-left:4px solid var(--pc);border-radius:2px;line-height:1.15;font-weight:700;font-size:14px;font-variant-numeric:tabular-nums;color:var(--ink)}
+.arow{gap:14px}.ahora{flex:none;width:74px;align-self:center;min-height:38px;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;padding-left:10px;border-left:4px solid var(--pc);border-radius:2px;line-height:1.15;font-weight:700;font-size:14px;color:var(--ink)}
 .ahora small{font-size:12px;font-weight:600;color:var(--mut);white-space:nowrap}
 .arow.done .tt{text-decoration:none}
 .arow.done .ahora{color:var(--mut);border-left-color:color-mix(in srgb,var(--pc) 40%,transparent)}
@@ -543,6 +543,6 @@ h2.sec+.list+details.later,.list+details.later{margin-top:26px}
 <div id="travou" hidden><p>O app demorou para abrir.</p><button type="button" onclick="location.reload()">Recarregar</button></div>
 <script>setTimeout(function(){var d=document.getElementById('date');if(d&&!d.textContent)document.getElementById('travou').hidden=false},8000)</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="app.js?v=32"></script>
+<script src="app.js?v=33"></script>
 </body>
 </html>
