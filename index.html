@@ -86,7 +86,7 @@ header .wrap.info{padding-bottom:6px}
       <button class="chip p-ivan" data-who="ivan"><i></i><span data-name="ivan">Ivan</span></button>
       <button class="chip p-joyce" data-who="joyce"><i></i><span data-name="joyce">Joyce</span></button>
     </div>
-    <button class="askbar" id="askbar"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2c.4 4.6 2.4 7 7 7.5-4.6.5-6.6 2.9-7 7.5-.4-4.6-2.4-7-7-7.5 4.6-.5 6.6-2.9 7-7.5zM19 15c.2 2 1 3 3 3.2-2 .2-2.8 1.2-3 3.2-.2-2-1-3-3-3.2 2-.2 2.8-1.2 3-3.2z"/></svg><b>Pedir ao Claude</b><em>ex.: dentista da Joyce dia 18 às 15h</em></button>
+    <div class="askwrap"><button class="askbar" id="askbar"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2c.4 4.6 2.4 7 7 7.5-4.6.5-6.6 2.9-7 7.5-.4-4.6-2.4-7-7-7.5 4.6-.5 6.6-2.9 7-7.5zM19 15c.2 2 1 3 3 3.2-2 .2-2.8 1.2-3 3.2-.2-2-1-3-3-3.2 2-.2 2.8-1.2 3-3.2z"/></svg><b>Pedir ao Claude</b><em>ex.: dentista da Joyce dia 18 às 15h</em></button><button type="button" class="askmic" id="askmic" aria-label="Falar com o Claude"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button></div>
   </div>
 </header>
 <input type="file" id="fotoin" accept="image/*" hidden>
@@ -336,6 +336,14 @@ details.old{margin-top:20px}details.old summary{cursor:pointer;color:var(--mut);
 .pkwk{font-size:11px;font-weight:700;color:var(--mut)}
 .pkgrid button{height:34px;border-radius:50%;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
 .pkgrid button:hover{background:var(--card)}.pkgrid button.td{color:var(--acc);font-weight:800}.pkgrid button.on{background:var(--acc);color:#fff}
+.askwrap{position:relative;margin-bottom:6px}.askwrap .askbar{margin-bottom:0;padding-right:62px}
+.askmic{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:44px;height:44px;border-radius:50%;background:color-mix(in srgb,var(--acc) 12%,#fff);color:var(--acc);display:grid;place-items:center}
+.askmic svg{width:21px;height:21px}
+.microw{display:flex;align-items:center;gap:12px}
+.mic{flex:none;display:flex;align-items:center;gap:8px;min-height:46px;padding:0 18px 0 14px;border-radius:99px;background:color-mix(in srgb,var(--acc) 12%,#fff);color:var(--acc);font-weight:700;font-size:15px}
+.mic svg{width:21px;height:21px}
+.mic.on{background:var(--acc);color:#fff;animation:micp 1.3s ease-in-out infinite}
+@keyframes micp{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--acc) 45%,transparent)}50%{box-shadow:0 0 0 10px transparent}}
 .lstrip{height:12px;border-radius:6px;background:#efe4d6 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='12'%3E%3Cpath d='M6 0l6 6-6 6-6-6z' fill='%23c63a31'/%3E%3Cpath d='M18 0l6 6-6 6-6-6z' fill='%23c9a45c'/%3E%3Cpath d='M30 0l6 6-6 6-6-6z' fill='%232a8594'/%3E%3Cpath d='M42 0l6 6-6 6-6-6z' fill='%23fcfaf7'/%3E%3C/svg%3E") repeat-x}
 </style>
 <nav class="tabs" aria-label="Seções"><div class="wrap">
@@ -389,6 +397,7 @@ details.old{margin-top:20px}details.old summary{cursor:pointer;color:var(--mut);
   <form class="panel" id="af" autocomplete="off">
     <h2>Pedir ao Claude</h2>
     <label>O que você precisa?<textarea id="aq" rows="3" maxlength="1500" placeholder="Ex.: levar o carro na oficina sábado às 9, e coloca ração e café na lista"></textarea></label>
+    <div class="microw"><button type="button" class="mic" id="amic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span>Falar</span></button><span class="nhint" id="amicst">Toque e fale o pedido. Ele é enviado quando você parar.</span></div>
     <div class="ex" id="aex"><button type="button">O que temos para essa semana?</button><button type="button">Passa as atrasadas para amanhã</button><button type="button">Coloca na lista: arroz, feijão e ovos</button></div>
     <div class="aout" id="aout" hidden aria-live="polite"><p id="atext"></p><ul id="achg"></ul><button type="button" class="link" id="aundo" hidden>Desfazer essas alterações</button></div>
     <div class="acts"><button type="button" class="ghost" data-aclose>Fechar</button><button class="pri" id="asend">Enviar</button></div>
@@ -461,6 +470,6 @@ details.old{margin-top:20px}details.old summary{cursor:pointer;color:var(--mut);
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="app.js?v=15"></script>
+<script src="app.js?v=16"></script>
 </body>
 </html>

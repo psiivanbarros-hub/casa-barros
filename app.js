@@ -283,7 +283,7 @@ let armed=null;
 document.addEventListener('click',e=>{const el=e.target.closest('[data-act],[data-go],[data-who],[data-day],[data-close],[data-nclose],[data-aclose],[data-undo],[data-xclose],#clear,#sempreopen');if(!el)return;
   if(el.dataset.xclose!==undefined){el.closest('.sheet').hidden=true;return}
   if(el.id==='sempreopen')return openSempre();
-  if(el.dataset.aclose!==undefined){$('#ask').hidden=true;return}
+  if(el.dataset.aclose!==undefined){recCancel=true;micStop();$('#ask').hidden=true;return}
   if(el.dataset.undo){const f=undos[el.dataset.undo];delete undos[el.dataset.undo];if(f)f.slice().reverse().forEach(x=>x());toast('Alterações desfeitas');return render()}
   if(el.dataset.nclose!==undefined){$('#nc').hidden=true;return}
   if(el.id==='clear'){if(armed!==el){armed=el;el.textContent='Toque de novo para limpar';setTimeout(()=>{if(armed===el){armed=null;el.textContent='Limpar comprados'}},3000);return}
@@ -432,8 +432,23 @@ function iaErro(e){const c=e&&e.message;
     c==='ia_ocupada'?'O Claude está ocupado agora. Tente de novo em um minuto.':
     c==='resposta_invalida'?'Não consegui entender a resposta. Tente de novo com outras palavras.':
     navigator.onLine?'Não foi possível falar com o Claude agora. Tente de novo.':'Sem internet agora.'}
+/* ---------- falar com o Claude (ditado) ---------- */
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null,recOn=false,recTxt='',recCancel=false;
+function micUI(on,msg){recOn=on;$('#amic').classList.toggle('on',on);$('#amic span').textContent=on?'Ouvindo… toque para parar':'Falar';$('#amicst').textContent=msg||(on?'':'Toque e fale o pedido. Ele é enviado quando você parar.')}
+function micStop(){if(rec)try{rec.stop()}catch(e){}}
+function micStart(){if(abusy)return;
+  if(!SR){micUI(false,'Este aparelho não aceita voz aqui. Use o microfone do teclado para ditar.');$('#aq').focus();return}
+  try{rec=new SR();rec.lang='pt-BR';rec.interimResults=true;rec.continuous=false;rec.maxAlternatives=1}catch(e){micUI(false,'Não deu para usar o microfone. Use o do teclado.');return}
+  recCancel=false;const base=$('#aq').value.trim();recTxt='';let enviou=false,erro='';
+  rec.onresult=ev=>{let fin='',tmp='';for(const r of ev.results){(r.isFinal?(fin+=r[0].transcript):(tmp+=r[0].transcript))}recTxt=fin;$('#aq').value=(base?base+' ':'')+(fin+tmp).trim()};
+  rec.onerror=ev=>{const m=ev.error==='not-allowed'||ev.error==='service-not-allowed'?'O microfone não foi liberado. Libere em Ajustes, ou use o microfone do teclado.':ev.error==='no-speech'?'Não ouvi nada. Tente de novo.':ev.error==='aborted'?'':'Não deu para ouvir agora. Tente de novo.';erro=m;enviou=true};
+  rec.onend=()=>{const had=recOn;micUI(false,erro);rec=null;
+    if(!enviou&&had&&!recCancel&&$('#aq').value.trim()&&recTxt.trim()){enviou=true;$('#af').requestSubmit()}};
+  try{rec.start();micUI(true)}catch(e){micUI(false,'Não deu para usar o microfone. Use o do teclado.')}}
+$('#amic').addEventListener('click',()=>recOn?micStop():micStart());
+$('#askmic').addEventListener('click',e=>{e.stopPropagation();openAsk(true);$('#aq').value='';$('#aout').hidden=true;setTimeout(micStart,150)});
 function aShow(t){$('#aout').hidden=false;$('#atext').textContent=t}
-function openAsk(){$('#ask').hidden=false;setTimeout(()=>$('#aq').focus(),60)}
+function openAsk(nf){$('#ask').hidden=false;if(!nf)setTimeout(()=>$('#aq').focus(),60)}
 $('#askbar').addEventListener('click',openAsk);
 $('#aex').addEventListener('click',e=>{const b=e.target.closest('button');if(b){$('#aq').value=b.textContent;$('#aq').focus()}});
 $('#aundo').addEventListener('click',()=>{if(aUndo)aUndo.slice().reverse().forEach(f=>f());aUndo=null;$('#aundo').hidden=true;$('#achg').innerHTML='<li>Alterações desfeitas.</li>'});
