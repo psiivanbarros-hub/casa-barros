@@ -253,7 +253,7 @@ function openSheet(t,preset){editing=t?t.id:null;$('#stitle').textContent=t?'Edi
   if(preset&&preset.ph){$('#ft').placeholder=preset.ph;$('#stitle').textContent=preset.title}else $('#ft').placeholder='Ex.: pagar a conta de luz';
   $('#sheet').hidden=false;setTimeout(()=>{if(!t)$('#ft').focus()},60)}
 function closeSheet(){$('#sheet').hidden=true;editing=null}
-$('#f').addEventListener('submit',e=>{e.preventDefault();const title=$('#ft').value.trim();if(!title)return;
+$('#f').addEventListener('submit',e=>{e.preventDefault();pkClose();const title=$('#ft').value.trim();if(!title)return;
   const old=editing&&S.tarefas.get(editing),r=$('#fr').value;let d=$('#fd').value;if(r&&!d)d=today();
   const o={id:editing||uid(),t:title,d,h:$('#fh').value,p:(document.querySelector('[name=fp]:checked')||{}).value||'ambos',c:$('#fc').value,r,n:$('#fn').value.trim(),done:old?old.done:false,doneAt:old?old.doneAt:0,ct:old?old.ct:Date.now(),by:old?old.by:me};
   put('tarefas',o,{novo:!old});closeSheet();toast(old?'Tarefa atualizada':'Tarefa criada')});
@@ -285,7 +285,7 @@ function payConta(id){const c=S.contas.get(id);if(!c)return;
     return toast(`Paga. Próxima: ${dm(nv)}`,()=>{if(!dup)del('contas',nx.id);put('contas',c)})}
   put('contas',{...c,pago:true,pagoEm:Date.now()});toast('Conta paga',()=>put('contas',c))}
 function hsGet(){return[...document.querySelectorAll('#ehs input')].map(i=>i.value).filter(Boolean)}
-function hsSet(l){$('#ehs').innerHTML=(l.length?l:['08:00']).map(h=>`<span class="hsi"><input type="time" value="${esc(h)}" aria-label="Horário"><button type="button" class="x" data-hsdel aria-label="Tirar horário">×</button></span>`).join('')}
+function hsSet(l){$('#ehs').innerHTML=(l.length?l:['08:00']).map(h=>`<span class="hsi"><input type="time" value="${esc(h)}" aria-label="Horário"><button type="button" class="x" data-hsdel aria-label="Tirar horário">×</button></span>`).join('');enhancePickers($('#ehs'))}
 function openCe(x,k){eEditing=x?x.id:null;k=x?x.k:k;$('#ek').value=k;const rem=k==='remedio';
   $('#etitle').textContent=x?(rem?'Editar remédio':'Editar anotação'):(rem?'Novo remédio':'Nova anotação');
   $('#etl').firstChild.textContent=rem?'Remédio':'Assunto';$('#et').placeholder=rem?'Ex.: Amoxicilina':'Ex.: Consulta de rotina, peso e altura';
@@ -294,7 +294,7 @@ function openCe(x,k){eEditing=x?x.id:null;k=x?x.k:k;$('#ek').value=k;const rem=k
   $('#eremw').hidden=!rem;$('#eatew').hidden=!rem;$('#edl').firstChild.textContent=rem?'Começa em':'Data';
   hsSet(x&&x.hs?x.hs.split(','):[]);$('#eend').hidden=!(x&&rem&&x.ativo);$('#edel').hidden=!x;
   $('#sce').hidden=false;setTimeout(()=>{if(!x)$('#et').focus()},60)}
-$('#ehsadd').addEventListener('click',()=>{const l=hsGet();if(l.length<6){l.push('');hsSet(l);const ins=$('#ehs').querySelectorAll('input');ins[ins.length-1].focus()}});
+$('#ehsadd').addEventListener('click',()=>{const l=hsGet();if(l.length<6){l.push('');hsSet(l);const ins=$('#ehs').querySelectorAll('input'),last=ins[ins.length-1];if(last._pkb)setTimeout(()=>pkOpen(last),0);else last.focus()}});
 $('#ehs').addEventListener('click',e=>{if(e.target.closest('[data-hsdel]')){e.target.closest('.hsi').remove()}});
 $('#ef').addEventListener('submit',e=>{e.preventDefault();const t=$('#et').value.trim();if(!t)return;const old=eEditing&&S.cecilia.get(eEditing),k=$('#ek').value;
   const o={id:eEditing||uid(),k,t,n:$('#en').value.trim(),d:$('#ed').value,ate:k==='remedio'?$('#eate').value:'',hs:k==='remedio'?[...new Set(hsGet())].join(','):'',ativo:old?old.ativo:true,ct:old?old.ct:Date.now(),by:old?old.by:me};
@@ -554,6 +554,61 @@ $('#lform').addEventListener('submit',async e=>{e.preventDefault();const email=$
   finally{$('#lgo').disabled=false}});
 $('#sair').addEventListener('click',async()=>{$('#nc').hidden=true;await pushDisable();if(channel)sb.removeChannel(channel);channel=null;await sb.auth.signOut();
   for(const k of ['casa.cache','casa.foto','casa.nlog'])try{localStorage.removeItem(k)}catch(e){}for(const c in S)S[c].clear();me='';nlog=[];bellCount();showPhoto(null);lset('entrar');showLogin()});
+
+/* ---------- seletores de data e hora no computador (no iPhone fica o nativo do iOS) ---------- */
+const touchIOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const deskPick=!touchIOS&&matchMedia('(pointer:fine)').matches;
+const vDesc=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value');
+const fDay=new Intl.DateTimeFormat('pt-BR',{weekday:'short',day:'numeric',month:'short',year:'numeric'});
+let pk=null;
+function pkLabel(inp){const b=inp._pkb;if(!b)return;const v=inp.value;
+  if(inp.type==='time')b.innerHTML=v?`<b>${v}</b>`:'<em>Sem horário</em>';
+  else{const td=today();b.innerHTML=v?`<b>${v===td?'Hoje':v===addDays(td,1)?'Amanhã':cap(fDay.format(parse(v)).replace(/\./g,'').replace(/ de (\d{4})$/,new Date().getFullYear()==v.slice(0,4)?'':' de $1'))}</b>`:'<em>Sem data</em>'}}
+function enhancePickers(root){if(!deskPick)return;
+  (root||document).querySelectorAll('.panel input[type=time],.panel input[type=date]').forEach(inp=>{if(inp._pkb)return;
+    const b=document.createElement('button');b.type='button';b.className='pkbtn';inp._pkb=b;inp.classList.add('pkhid');inp.tabIndex=-1;inp.after(b);
+    Object.defineProperty(inp,'value',{configurable:true,get(){return vDesc.get.call(this)},set(v){vDesc.set.call(this,v);pkLabel(this)}});
+    b.setAttribute('aria-label',(inp.closest('label')?.firstChild?.textContent||'Escolher').trim());
+    b.addEventListener('click',e=>{e.stopPropagation();pk&&pk.inp===inp?pkClose():pkOpen(inp)});pkLabel(inp)})}
+function pkSet(inp,v){inp.value=v;inp.dispatchEvent(new Event('input',{bubbles:true}));inp.dispatchEvent(new Event('change',{bubbles:true}))}
+function pkClose(){if(!pk)return;pk.el.remove();pk.inp._pkb.classList.remove('on');pk=null}
+function pkPlace(el,b){const r=b.getBoundingClientRect(),w=el.offsetWidth,h=el.offsetHeight;
+  let x=Math.min(Math.max(8,r.left),innerWidth-w-8),y=r.bottom+6;if(y+h>innerHeight-8)y=Math.max(8,r.top-h-6);el.style.left=x+'px';el.style.top=y+'px'}
+function pkOpen(inp){pkClose();const el=document.createElement('div');el.className='pkpop';el.addEventListener('click',e=>e.stopPropagation());el.addEventListener('mousedown',e=>e.stopPropagation());
+  document.body.append(el);pk={el,inp};inp._pkb.classList.add('on');inp.type==='time'?pkTime(el,inp):pkDate(el,inp,(inp.value||today()).slice(0,7));pkPlace(el,inp._pkb)}
+function pkTime(el,inp){const cur=inp.value||'',[ch,cm]=(cur||'--:--').split(':');
+  const mins=[...Array(12)].map((_,i)=>pad(i*5));if(cm&&cm!=='--'&&!mins.includes(cm))mins.push(cm),mins.sort();
+  el.innerHTML=`<div class="pkhead"><input class="pktxt" value="${cur}" placeholder="ex.: 8:30 ou 1430" aria-label="Digite o horário" inputmode="numeric" maxlength="6"></div>
+   <div class="pkchips">${['08:00','09:00','12:00','14:00','18:00','20:00'].map(t=>`<button type="button" data-t="${t}" class="${t===cur?'on':''}">${t}</button>`).join('')}</div>
+   <div class="pkcols"><div class="pkcol" data-c="h">${[...Array(24)].map((_,i)=>`<button type="button" data-h="${pad(i)}" class="${pad(i)===ch?'on':''}">${pad(i)}</button>`).join('')}</div><span class="pksep">:</span><div class="pkcol" data-c="m">${mins.map(m=>`<button type="button" data-m="${m}" class="${m===cm?'on':''}">${m}</button>`).join('')}</div></div>
+   <div class="pkfoot"><button type="button" class="link sm" data-clear>Sem horário</button><button type="button" class="pri pkok">OK</button></div>`;
+  let h=ch&&ch!=='--'?ch:'',m=cm&&cm!=='--'?cm:'';const txt=el.querySelector('.pktxt');
+  const mark=()=>{el.querySelectorAll('[data-h]').forEach(b=>b.classList.toggle('on',b.dataset.h===h));el.querySelectorAll('[data-m]').forEach(b=>b.classList.toggle('on',b.dataset.m===m));el.querySelectorAll('[data-t]').forEach(b=>b.classList.toggle('on',b.dataset.t===h+':'+m))};
+  const scrollOn=(smooth)=>el.querySelectorAll('.pkcol').forEach(c=>{const o=c.querySelector('.on')||c.querySelector(c.dataset.c==='h'?'[data-h="08"]':'[data-m="00"]');if(o)c.scrollTo({top:o.offsetTop-c.clientHeight/2+o.offsetHeight/2,behavior:smooth?'smooth':'auto'})});
+  const done=v=>{pkSet(inp,v);pkClose()};
+  const parseT=s=>{s=s.trim().toLowerCase().replace(/h$/,'').replace(/[h.]/,':');let a,b;if(s.includes(':'))[a,b]=s.split(':');else if(s.length<=2)[a,b]=[s,'0'];else[a,b]=[s.slice(0,-2),s.slice(-2)];a=+a;b=+(b||0);return isFinite(a)&&isFinite(b)&&a>=0&&a<24&&b>=0&&b<60&&s!==''?pad(a)+':'+pad(b):null};
+  txt.addEventListener('input',()=>{const t=parseT(txt.value);txt.classList.toggle('bad',!!txt.value.trim()&&!t);if(t){[h,m]=t.split(':');mark();scrollOn(true)}});
+  txt.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();const t=parseT(txt.value);if(t)done(t);else if(!txt.value.trim()&&h)done(h+':'+(m||'00'))}else if(e.key==='Escape'){e.stopPropagation();pkClose()}});
+  el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+    if(b.dataset.t)return done(b.dataset.t);if(b.dataset.clear!==undefined)return done('');
+    if(b.classList.contains('pkok'))return h?done(h+':'+(m||'00')):pkClose();
+    if(b.dataset.h){h=b.dataset.h;if(!m)m='00'}if(b.dataset.m){m=b.dataset.m;if(!h)h='08'}
+    txt.value=h+':'+m;txt.classList.remove('bad');mark();if(b.dataset.m)done(h+':'+m)});
+  requestAnimationFrame(()=>{scrollOn(false);txt.focus();txt.select()})}
+function pkDate(el,inp,ym){const cur=inp.value,td=today(),[y,mo]=ym.split('-').map(Number),first=new Date(y,mo-1,1),start=(first.getDay()+6)%7,dim=new Date(y,mo,0).getDate();
+  const req=inp.required||inp.dataset.req!==undefined;let c='';for(let i=0;i<start;i++)c+='<span></span>';
+  for(let d=1;d<=dim;d++){const s=`${y}-${pad(mo)}-${pad(d)}`;c+=`<button type="button" data-d="${s}" class="${s===cur?'on':''} ${s===td?'td':''}">${d}</button>`}
+  el.innerHTML=`<div class="pkmh"><button type="button" class="pknav" data-nav="-1" aria-label="Mês anterior">‹</button><b>${cap(fMonth.format(first))}</b><button type="button" class="pknav" data-nav="1" aria-label="Próximo mês">›</button></div>
+   <div class="pkwk"><span>S</span><span>T</span><span>Q</span><span>Q</span><span>S</span><span>S</span><span>D</span></div><div class="pkgrid">${c}</div>
+   <div class="pkchips"><button type="button" data-d="${td}">Hoje</button><button type="button" data-d="${addDays(td,1)}">Amanhã</button><button type="button" data-d="${addDays(td,7)}">Daqui a 1 semana</button>${req?'':'<button type="button" data-d="">Sem data</button>'}</div>`;
+  el.onclick=e=>{const b=e.target.closest('button');if(!b)return;
+    if(b.dataset.nav){const n=new Date(y,mo-1+(+b.dataset.nav),1);pkDate(el,inp,iso(n).slice(0,7));return}
+    if(b.dataset.d!==undefined){pkSet(inp,b.dataset.d);pkClose()}}}
+document.addEventListener('click',e=>{if(pk&&!e.target.closest('.pkpop')&&e.target!==pk.inp._pkb)pkClose()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&pk){e.stopImmediatePropagation();pkClose()}},true);
+addEventListener('resize',()=>{if(pk)pkPlace(pk.el,pk.inp._pkb)});
+document.addEventListener('scroll',()=>{if(pk)pkPlace(pk.el,pk.inp._pkb)},true);
+enhancePickers();
 
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 navigator.serviceWorker&&navigator.serviceWorker.addEventListener('message',e=>{if(e.data&&e.data.go)go(e.data.go)});
