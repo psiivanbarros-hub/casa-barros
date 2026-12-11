@@ -124,33 +124,22 @@ async function marcar(chave: string) {
 async function lembretes() {
   const n = await nomes();
   const hoje = hojeSP(), agora = minutosSP();
-  const { data: rows } = await admin.from("tarefas").select("*").eq("done", false).eq("d", hoje).neq("h", "");
+  // compromissos com horário: avisos escolhidos em cada um (padrão 30 min antes e na hora)
+  const amanha = hojeSP(1);
+  const { data: rows } = await admin.from("tarefas").select("*").eq("done", false).in("d", [hoje, amanha]).neq("h", "");
   let ok = 0;
   for (const r of rows ?? []) {
     const [hh, mm] = String(r.h).split(":").map(Number);
-    const at = hh * 60 + mm;
+    const at = (r.d === amanha ? 1440 : 0) + hh * 60 + mm;
+    const avs: number[] = !r.av ? [30, 0] : r.av === "-" ? [] : String(r.av).split(",").map(Number).filter((x: number) => x >= 0 && x <= 1440);
     const alvo = r.p === "ambos" ? ["ivan", "joyce"] : [r.p];
     const para = r.p === "ambos" ? "para os dois" : "para " + n[r.p];
-    if (agora >= at && agora < at + 10) {
-      if (await marcar(`${r.id}|${hoje}|${r.h}|agora`)) {
-        await marcar(`${r.id}|${hoje}|${r.h}|antes`);
-        ok += await enviar(alvo, { title: "Agora: " + r.t, body: `Marcado para ${r.h}, ${para}.`, url: "./#hoje", tag: "lembrete-" + r.id });
-      }
-    } else if (agora >= at - 15 && agora < at) {
-      if (await marcar(`${r.id}|${hoje}|${r.h}|antes`)) {
-        ok += await enviar(alvo, { title: `Em ${at - agora} min: ${r.t}`, body: `Às ${r.h}, ${para}.`, url: "./#hoje", tag: "lembrete-" + r.id });
-      }
-    }
-  }
-  // remédios da Cecília: aviso na hora, para os dois
-  const { data: rems } = await admin.from("cecilia").select("id,t,n,d,ate,hs").eq("k", "remedio").eq("ativo", true).neq("hs", "");
-  for (const r of rems ?? []) {
-    if ((r.d && r.d > hoje) || (r.ate && r.ate < hoje)) continue;
-    for (const h of String(r.hs).split(",")) {
-      const [hh, mm] = h.split(":").map(Number);
-      const at = hh * 60 + mm;
-      if (agora >= at && agora < at + 10 && await marcar(`rem|${r.id}|${hoje}|${h}`)) {
-        ok += await enviar(["ivan", "joyce"], { title: `Remédio da Cecília: ${r.t}`, body: `Horário das ${h}${r.n ? ". " + String(r.n).slice(0, 120) : "."}`, url: "./#cecilia", tag: "rem-" + r.id + h });
+    const faixa = r.hf ? `Das ${r.h} às ${r.hf}` : `Às ${r.h}`;
+    for (const off of avs) {
+      const quando = at - off;
+      if (agora >= quando && agora < quando + 10 && await marcar(`${r.id}|${r.d}|${r.h}|av${off}`)) {
+        const title = off === 0 ? "Agora: " + r.t : off === 1440 ? `Amanhã às ${r.h}: ${r.t}` : off >= 60 ? `Em ${off / 60} ${off === 60 ? "hora" : "horas"}: ${r.t}` : `Em ${off} min: ${r.t}`;
+        ok += await enviar(alvo, { title, body: `${faixa}, ${para}.`, url: "./#hoje", tag: "lembrete-" + r.id + "-" + off });
       }
     }
   }
@@ -165,11 +154,11 @@ async function lembretes() {
     }
   }
   if (agora >= 7 * 60 && agora < 7 * 60 + 10) {
-    const { data: dia } = await admin.from("tarefas").select("t,h,p").eq("done", false).eq("d", hoje);
+    const { data: dia } = await admin.from("tarefas").select("t,h,hf,p").eq("done", false).eq("d", hoje);
     for (const pessoa of ["ivan", "joyce"]) {
       const l = (dia ?? []).filter((r) => r.p === pessoa || r.p === "ambos").sort((a, b) => (a.h || "99").localeCompare(b.h || "99"));
       if (!l.length || !(await marcar(`resumo|${hoje}|${pessoa}`))) continue;
-      const txt = l.slice(0, 4).map((r) => r.t + (r.h ? " às " + r.h : "")).join(", ") + (l.length > 4 ? ` e mais ${l.length - 4}` : "");
+      const txt = l.slice(0, 4).map((r) => r.t + (r.h ? (r.hf ? ` das ${r.h} às ${r.hf}` : " às " + r.h) : "")).join(", ") + (l.length > 4 ? ` e mais ${l.length - 4}` : "");
       ok += await enviar([pessoa], { title: `Bom dia, ${n[pessoa]}!`, body: `Hoje: ${txt}.`, url: "./#hoje", tag: "resumo" });
     }
   }

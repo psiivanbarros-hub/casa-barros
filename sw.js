@@ -1,5 +1,5 @@
-const CACHE = 'casa-v33';
-const SHELL = ['./', './index.html', './app.js?v=33', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
+const CACHE = 'casa-v34';
+const SHELL = ['./', './index.html', './app.js?v=34', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));

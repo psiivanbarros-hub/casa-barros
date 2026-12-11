@@ -43,9 +43,9 @@ function clean(col,id,o){
   if(col==='sempre')return{id,t:String(o.t||''),ct:+o.ct||0};
   if(col==='contas')return{id,t:String(o.t||''),valor:Math.round((+o.valor||0)*100)/100,venc:D(o.venc),r:['m','a'].includes(o.r)?o.r:'',p:P3(o.p),n:String(o.n||''),pago:!!o.pago,pagoEm:+(o.pagoEm??o.pago_em)||0,ct:+o.ct||0,by};
   if(col==='mensagens')return{id,a:['ivan','joyce','claude','ia'].includes(o.a)?o.a:'ivan',by,t:String(o.t||'').slice(0,4000),ts:+o.ts||0,ch:Array.isArray(o.ch)?o.ch.slice(0,40).map(String):[]};
-  return{id,t:String(o.t||''),d:/^\d{4}-\d\d-\d\d$/.test(o.d)?o.d:'',h:/^\d\d:\d\d$/.test(o.h)?o.h:'',hf:/^\d\d:\d\d$/.test(o.hf)&&/^\d\d:\d\d$/.test(o.h)&&o.hf>o.h?o.hf:'',p:['ivan','joyce','ambos'].includes(o.p)?o.p:'ambos',c:String(o.c||''),r:['d','s','m'].includes(o.r)?o.r:'',n:String(o.n||''),done:!!o.done,doneAt:+(o.doneAt??o.done_at)||0,ct:+o.ct||0,by};
+  return{id,t:String(o.t||''),d:/^\d{4}-\d\d-\d\d$/.test(o.d)?o.d:'',h:/^\d\d:\d\d$/.test(o.h)?o.h:'',hf:/^\d\d:\d\d$/.test(o.hf)&&/^\d\d:\d\d$/.test(o.h)&&o.hf>o.h?o.hf:'',p:['ivan','joyce','ambos'].includes(o.p)?o.p:'ambos',c:String(o.c||''),r:['d','s','m'].includes(o.r)?o.r:'',av:/^(-|\d+(,\d+)*)?$/.test(o.av||'')?String(o.av||''):'',n:String(o.n||''),done:!!o.done,doneAt:+(o.doneAt??o.done_at)||0,ct:+o.ct||0,by};
 }
-const toRow=(col,o)=>col==='tarefas'?{id:o.id,t:o.t,d:o.d,h:o.h,hf:o.hf,p:o.p,c:o.c,r:o.r,n:o.n,done:o.done,done_at:o.doneAt,ct:o.ct,by:o.by,updated_at:new Date().toISOString()}
+const toRow=(col,o)=>col==='tarefas'?{id:o.id,t:o.t,d:o.d,h:o.h,hf:o.hf,av:o.av,p:o.p,c:o.c,r:o.r,n:o.n,done:o.done,done_at:o.doneAt,ct:o.ct,by:o.by,updated_at:new Date().toISOString()}
   :col==='compras'?{id:o.id,t:o.t,done:o.done,ct:o.ct,by:o.by}
   :col==='sempre'?{id:o.id,t:o.t,ct:o.ct}
   :col==='contas'?{id:o.id,t:o.t,valor:o.valor,venc:o.venc,r:o.r,p:o.p,n:o.n,pago:o.pago,pago_em:o.pagoEm,ct:o.ct,by:o.by,updated_at:new Date().toISOString()}
@@ -74,6 +74,7 @@ const mine=t=>who==='todos'||t.p===who||t.p==='ambos';
 const byTime=(a,b)=>(a.d||'9999').localeCompare(b.d||'9999')||(a.h||'99').localeCompare(b.h||'99')||a.ct-b.ct;
 function relDay(d){const td=today();if(d===td)return'Hoje';if(d===addDays(td,1))return'Amanhã';if(d===addDays(td,-1))return'Ontem';return fShort.format(parse(d)).replace(/\./g,'')}
 function nextDate(d,r){if(r==='d')return addDays(d,1);if(r==='s')return addDays(d,7);const x=parse(d),day=x.getDate();x.setDate(1);x.setMonth(x.getMonth()+1);const dim=new Date(x.getFullYear(),x.getMonth()+1,0).getDate();x.setDate(Math.min(day,dim));return iso(x)}
+const AVPAD=[30,0];const avList=t=>!t.av?AVPAD:t.av==='-'?[]:t.av.split(',').map(Number);
 const hora=t=>t.h?(t.hf?t.h+' às '+t.hf:t.h):'';
 const when=t=>t.d?relDay(t.d)+(t.h?(t.hf?' das '+t.h+' às '+t.hf:' às '+t.h):''):'sem data';
 
@@ -306,16 +307,22 @@ $('#min').addEventListener('input',grow);
 $('#min').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!matchMedia('(pointer:coarse)').matches){e.preventDefault();sendMsg(false)}});
 
 function openSheet(t,preset){editing=t?t.id:null;$('#stitle').textContent=t?'Editar tarefa':'Nova tarefa';$('#fdel').hidden=!t;
-  $('#ft').value=t?t.t:'';$('#fd').value=t?t.d:(view==='agenda'?sel:view==='hoje'?today():'');$('#fh').value=t?t.h:'';$('#fhf').value=t?t.hf:'';
+  $('#ft').value=t?t.t:'';$('#fd').value=t?t.d:(view==='agenda'?sel:view==='hoje'?today():'');$('#fh').value=t?t.h:'';$('#fhf').value=t?t.hf:'';avSet(t?avList(t):AVPAD);
   const p=t?t.p:(who==='todos'?'ambos':who);document.querySelectorAll('[name=fp]').forEach(r=>r.checked=r.value===p);
   $('#fc').value=t?(CATS.includes(t.c)?t.c:''):(preset&&preset.c)||'';$('#fr').value=t?t.r:'';$('#fn').value=t?t.n:'';
   if(preset&&preset.ph){$('#ft').placeholder=preset.ph;$('#stitle').textContent=preset.title}else $('#ft').placeholder='Ex.: pagar a conta de luz';
   $('#sheet').hidden=false;setTimeout(()=>{if(!t)$('#ft').focus()},60)}
+function avSet(l){document.querySelectorAll('#fav [data-av]').forEach(b=>b.setAttribute('aria-pressed',l.includes(+b.dataset.av)));avHint()}
+function avGet(){return[...document.querySelectorAll('#fav [data-av][aria-pressed=true]')].map(b=>+b.dataset.av).sort((a,b)=>b-a)}
+function avHint(){const sem=!$('#fh').value;$('.avset').classList.toggle('off',sem);$('#favh').textContent=sem?'Os avisos precisam de um horário de início. Sem horário, aparece no resumo das 7h.':avGet().length?'':'Sem avisos para este compromisso.'}
+$('#fav').addEventListener('click',e=>{const b=e.target.closest('[data-av]');if(!b)return;b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')!=='true');avHint()});
+$('#fh').addEventListener('change',avHint);$('#fh').addEventListener('input',avHint);
 function closeSheet(){$('#sheet').hidden=true;editing=null}
 $('#f').addEventListener('submit',e=>{e.preventDefault();pkClose();const title=$('#ft').value.trim();if(!title)return;
   const old=editing&&S.tarefas.get(editing),r=$('#fr').value;let d=$('#fd').value;if(r&&!d)d=today();
   const h=$('#fh').value,hf=$('#fhf').value;if(hf&&!h)return toast('Escolha a hora de início também.');if(hf&&hf<=h)return toast('O fim precisa ser depois do início.');
-  const o={id:editing||uid(),t:title,d,h,hf,p:(document.querySelector('[name=fp]:checked')||{}).value||'ambos',c:$('#fc').value,r,n:$('#fn').value.trim(),done:old?old.done:false,doneAt:old?old.doneAt:0,ct:old?old.ct:Date.now(),by:old?old.by:me};
+  const avs=avGet(),av=avs.length?(avs.join(',')===AVPAD.join(',')?'':avs.join(',')):'-';
+  const o={id:editing||uid(),t:title,d,h,hf,av,p:(document.querySelector('[name=fp]:checked')||{}).value||'ambos',c:$('#fc').value,r,n:$('#fn').value.trim(),done:old?old.done:false,doneAt:old?old.doneAt:0,ct:old?old.ct:Date.now(),by:old?old.by:me};
   put('tarefas',o,{novo:!old});closeSheet();toast(old?'Tarefa atualizada':'Tarefa criada')});
 $('#fdel').addEventListener('click',()=>{const t=S.tarefas.get(editing);if(!t)return;del('tarefas',t.id);closeSheet();toast('Tarefa excluída',()=>put('tarefas',t))});
 $('#undo').addEventListener('click',()=>{const f=undoFn;undoFn=null;$('#toast').classList.remove('on');if(f)f()});
@@ -422,12 +429,13 @@ function onAdded(col,id){const o=S[col].get(id);if(!o||localIds.has(id))return;c
   else if(col==='contas'){if(o.pago||o.by===me||!o.by)return;notify({who:o.by,title:P[o.by]+' adicionou uma conta',body:`${o.t} · ${money(o.valor)} · vence ${dm(o.venc)}`,go:'contas'},quiet)}
   else if(col==='compras'){if(o.done||o.by===me)return;shopQ.push(o);clearTimeout(shopT);
     shopT=setTimeout(()=>{const by=shopQ[0].by,nm=shopQ.map(x=>x.t);shopQ=[];notify({who:by,title:(by?P[by]+' adicionou':'Novo')+' na lista de compras',body:nm.slice(0,4).join(', ')+(nm.length>4?` e mais ${nm.length-4}`:''),go:'compras'},quiet)},2500)}}
-function checkReminders(){if(mode==='loading'||!me)return;const td=today(),now=new Date(),mins=now.getHours()*60+now.getMinutes();
-  const sent=ls.get('casa.rem',{})||{};for(const k in sent)if(!k.includes(td))delete sent[k];
-  for(const t of S.tarefas.values()){if(t.done||t.d!==td||!t.h||!forMe(t))continue;
-    const[hh,mm]=t.h.split(':').map(Number),at=hh*60+mm,ka=t.id+td+t.h+'a',kb=t.id+td+t.h+'b';
-    if(mins>=at&&mins<at+60&&!sent[ka]){sent[ka]=sent[kb]=1;notify({title:'Agora: '+t.t,body:`Marcado para ${t.h}`+(t.p==='ambos'?', para os dois.':', para '+P[t.p]+'.'),go:'hoje'},pushOn)}
-    else if(mins>=at-15&&mins<at&&!sent[kb]){sent[kb]=1;notify({title:`Em ${at-mins} min: ${t.t}`,body:`Às ${t.h}`+(t.p==='ambos'?', para os dois.':', para '+P[t.p]+'.'),go:'hoje'},pushOn)}}
+const avTit=(off,t)=>off===0?'Agora: '+t.t:off===1440?'Amanhã às '+t.h+': '+t.t:off>=60?`Em ${off/60} ${off===60?'hora':'horas'}: ${t.t}`:`Em ${off} min: ${t.t}`;
+function checkReminders(){if(mode==='loading'||!me)return;const td=today(),tm=addDays(td,1),now=new Date(),mins=now.getHours()*60+now.getMinutes();
+  const sent=ls.get('casa.rem',{})||{};for(const k in sent)if(!k.includes(td)&&!k.includes(tm))delete sent[k];
+  for(const t of S.tarefas.values()){if(t.done||!t.h||!forMe(t)||(t.d!==td&&t.d!==tm))continue;
+    const[hh,mm]=t.h.split(':').map(Number),at=(t.d===tm?1440:0)+hh*60+mm,para=t.p==='ambos'?', para os dois.':', para '+P[t.p]+'.';
+    for(const off of avList(t)){const k=t.id+'|'+t.d+'|'+t.h+'|'+off,quando=at-off;
+      if(mins>=quando&&mins<quando+30&&!sent[k]){sent[k]=1;notify({title:avTit(off,t),body:(t.hf?`Das ${t.h} às ${t.hf}`:`Às ${t.h}`)+para,go:'hoje'},pushOn)}}}
   ls.set('casa.rem',sent)}
 setInterval(checkReminders,20000);
 let greeted=false;
