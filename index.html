@@ -38,18 +38,19 @@ button{cursor:pointer;background:none;border:0;padding:0}
 
 header{position:relative}
 .top{padding-top:env(safe-area-inset-top);background:var(--bg)}
-.hrow{display:flex;align-items:center;gap:12px;min-height:72px}
-.logo{flex:none;width:56px;height:56px;border-radius:50%;padding:3px;background:conic-gradient(from 200deg,var(--acc),#c9a45c,var(--iv),var(--acc));box-shadow:0 6px 16px #c63a3126;display:grid;place-items:center}
-.logo img,#nophoto{width:100%;height:100%;border-radius:50%;object-fit:cover;display:block;border:2.5px solid var(--bg)}
+.top .wrap{max-width:none;padding:0 max(2.5vw,16px)}
+.hrow{display:flex;align-items:center;gap:10px;height:64px}
+.logo{flex:none;width:46px;height:46px;border-radius:50%;padding:2.5px;background:conic-gradient(from 200deg,var(--acc),#c9a45c,var(--iv),var(--acc));box-shadow:0 6px 16px #c63a3126;display:grid;place-items:center}
+.logo img,#nophoto{width:100%;height:100%;border-radius:50%;object-fit:cover;display:block;border:2px solid var(--bg)}
 #nophoto{display:grid;place-items:center;background:linear-gradient(150deg,#d8524a,#a82c25);color:#fff}
 #nophoto svg{width:24px;height:24px}
-.brand{font-weight:800;font-size:21px;flex:1;letter-spacing:-.3px;color:var(--ink)}
-#sync{font-size:0;padding:7px;border-radius:99px;background:var(--card)}
+.brand{font-weight:800;font-size:19px;line-height:1;flex:1;letter-spacing:-.3px;color:var(--ink);display:flex;align-items:center;gap:8px}
+#sync{font-size:0;line-height:0}
 #sync::before{content:"";display:block;width:8px;height:8px;border-radius:50%;background:#a59cab}
 #sync.ok::before{background:#3d8a64}#sync.warn::before{background:#e09a2a}
-#bell{position:relative;width:42px;height:42px;border-radius:50%;background:var(--card);color:var(--ink);display:grid;place-items:center;flex:none}
+#bell{position:relative;width:40px;height:40px;border-radius:50%;background:var(--card);color:var(--ink);display:grid;place-items:center;flex:none}
 #bell svg{width:20px;height:20px}
-.hbtn{width:42px;height:42px;border-radius:50%;background:var(--card);color:var(--ink);display:grid;place-items:center;flex:none}
+.hbtn{width:40px;height:40px;border-radius:50%;background:var(--card);color:var(--ink);display:grid;place-items:center;flex:none}
 .hbtn svg{width:19px;height:19px}.hbtn.spin svg{animation:spin .8s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 #ncount{position:absolute;top:-3px;right:-3px;min-width:18px;height:18px;border-radius:9px;background:var(--acc);color:#fff;font-size:11px;font-weight:700;display:grid;place-items:center;padding:0 5px}
@@ -71,8 +72,7 @@ header .wrap.info{padding-bottom:6px}
   <div class="top"><div class="wrap">
     <div class="hrow">
       <button class="logo" id="logo" type="button" aria-label="Foto da família"><img id="foto" alt="" hidden><span id="nophoto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 11 12 4l9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg></span></button>
-      <div class="brand"><span>Casa Barros</span></div>
-      <span id="sync" aria-hidden="true">.</span>
+      <div class="brand"><span>Casa Barros</span><span id="sync" aria-hidden="true">.</span></div>
       <button id="refresh" class="hbtn" aria-label="Atualizar o app" title="Atualizar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v5h-5"/></svg></button>
       <button id="bell" aria-label="Notificações e ajustes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 21h4"/></svg><span id="ncount" hidden></span></button>
     </div>
@@ -461,6 +461,6 @@ details.old{margin-top:20px}details.old summary{cursor:pointer;color:var(--mut);
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="app.js?v=14"></script>
+<script src="app.js?v=15"></script>
 </body>
 </html>
