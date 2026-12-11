@@ -17,39 +17,24 @@ function parseJson(t: string) {
   return null;
 }
 
-async function gemini(models: string[], key: string, body: unknown) {
-  let last = { status: 0, raw: "", model: "" };
-  for (const model of models) {
-    for (let tentativa = 0; tentativa < 2; tentativa++) {
-      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
-        method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": key }, body: JSON.stringify(body),
-      });
-      const raw = await r.text();
-      last = { status: r.status, raw, model };
-      if (r.ok) return last;
-      if (r.status !== 503 && r.status !== 429 && r.status !== 500 && r.status !== 404) return last;
-      if (r.status === 404) break;
-      await new Promise((ok) => setTimeout(ok, 700));
-    }
-  }
-  return last;
-}
-const listaModelos = (v?: string) => (v || "gemini-3.8-flash,gemini-3.7-flash,gemini-3.5-flash").split(",").map((x) => x.trim()).filter(Boolean);
-
-async function claude(models: string[], key: string, prompt: string, maxTokens = 2048) {
+async function claude(models: string[], key: string, prompt: string, maxTokens = 800) {
   let last = { status: 0, raw: "", model: "", text: "" };
+  let simples = false;
   for (const model of models) {
     for (let tentativa = 0; tentativa < 2; tentativa++) {
       const r = await fetch("https://api.anthropic.com/v1/messages", {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" },
-        body: JSON.stringify({ model, max_tokens: maxTokens, messages: [{ role: "user", content: prompt }] }),
+        body: JSON.stringify(simples
+          ? { model, max_tokens: maxTokens, messages: [{ role: "user", content: prompt }] }
+          : { model, max_tokens: maxTokens, messages: [{ role: "user", content: prompt }], thinking: { type: "disabled" }, output_config: { effort: "low" } }),
       });
       const raw = await r.text();
       let text = "";
       if (r.ok) { try { text = (JSON.parse(raw).content ?? []).filter((c: { type: string }) => c.type === "text").map((c: { text: string }) => c.text).join(""); } catch { /* segue */ } }
       last = { status: r.status, raw, model, text };
       if (r.ok) return last;
+      if (r.status === 400 && !simples && /thinking|effort|output_config/i.test(raw)) { simples = true; tentativa--; continue; }
       if (r.status === 404) break;
       if (r.status !== 529 && r.status !== 503 && r.status !== 500 && r.status !== 429) return last;
       await new Promise((ok) => setTimeout(ok, 900));
@@ -63,19 +48,17 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   try {
     if (req.headers.get("x-diagnostico")) {
-      const { data: c } = await admin.from("config").select("k,v").in("k", ["cron_secret", "gemini_model"]);
+      const { data: c } = await admin.from("config").select("k,v").in("k", ["cron_secret", "claude_model"]);
       const cf = Object.fromEntries((c ?? []).map((r) => [r.k, r.v]));
       if (req.headers.get("x-diagnostico") !== cf.cron_secret) return json({ erro: "proibido" }, 403);
       const ck = Deno.env.get("ANTHROPIC_API_KEY");
-      if (ck) {
-        const { data: cm } = await admin.from("config").select("v").eq("k", "claude_model").maybeSingle();
-        const c2 = await claude(modelosClaude(cm?.v), ck, "Responda só com a palavra ok.", 50);
-        return json({ provedor: "claude", temChave: true, model: c2.model, status: c2.status, resposta: (c2.text || c2.raw).slice(0, 300) });
-      }
-      const k = Deno.env.get("GEMINI_API_KEY");
-      if (!k) return json({ temChave: false });
-      const g = await gemini(listaModelos(cf.gemini_model), k, { contents: [{ role: "user", parts: [{ text: "Responda só com a palavra ok." }] }], generationConfig: { maxOutputTokens: 200 } });
-      return json({ temChave: true, model: g.model, status: g.status, resposta: g.raw.slice(0, 400) });
+      if (!ck) return json({ temChave: false });
+      const db = await req.json().catch(() => ({}));
+      const teste = String(db.prompt || "Responda só com a palavra ok.").slice(0, 15000);
+      const c2 = await claude(modelosClaude(cf.claude_model), ck, teste, db.prompt ? 800 : 50);
+      let uso = null;
+      try { uso = JSON.parse(c2.raw).usage; } catch { /* segue */ }
+      return json({ provedor: "claude", temChave: true, model: c2.model, status: c2.status, uso, resposta: (c2.text || c2.raw).slice(0, 1500) });
     }
     const jwt = (req.headers.get("Authorization") ?? "").replace(/^Bearer /, "");
     const { data: u } = await admin.auth.getUser(jwt);
@@ -89,7 +72,7 @@ Deno.serve(async (req) => {
 
     const body = await req.json().catch(() => ({}));
     const prompt = String(body.prompt ?? "");
-    if (!prompt || prompt.length > 60000) return json({ erro: "pedido_invalido" }, 400);
+    if (!prompt || prompt.length > 15000) return json({ erro: "pedido_invalido" }, 400);
 
     const { data: cfgRows } = await admin.from("config").select("k,v").in("k", ["claude_model", "ia_limite_dia"]);
     const cfg = Object.fromEntries((cfgRows ?? []).map((r) => [r.k, r.v]));

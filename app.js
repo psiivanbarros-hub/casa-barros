@@ -270,40 +270,26 @@ $('#ptest').addEventListener('click',async()=>{$('#ptest').disabled=true;const{d
   toast(error?'Não foi possível enviar o teste.':(data&&data.ok)?'Teste enviado. Deve chegar em instantes.':'Nenhum celular inscrito ainda.')});
 
 /* ---------- assistente (Claude) ---------- */
-function buildPrompt(q,hist){const now=new Date(),td=today(),wd=new Intl.DateTimeFormat('pt-BR',{weekday:'short'});
-  const days=[...Array(21)].map((_,i)=>{const d=addDays(td,i);return wd.format(parse(d)).replace('.','')+' '+d}).join(', ');
-  const recent=Date.now()-3*864e5;
-  const tasks=[...S.tarefas.values()].filter(t=>!t.done||t.doneAt>recent).sort(byTime).slice(0,150).map(t=>{const o={id:t.id,t:t.t,p:t.p};if(t.d)o.d=t.d;if(t.h)o.h=t.h;if(t.c)o.c=t.c;if(t.r)o.r=t.r;if(t.done)o.feita=true;if(t.n)o.n=t.n.slice(0,150);return o});
-  const shop=[...S.compras.values()].sort((a,b)=>a.ct-b.ct).map(x=>x.done?{id:x.id,t:x.t,no_carrinho:true}:{id:x.id,t:x.t});
-  return `Você é o assistente do app "Casa Barros", um organizador de tarefas do dia a dia de um casal, ${P.ivan} (código ivan) e ${P.joyce} (código joyce).
-Hoje: ${cap(fLong.format(now))} (${td}), ${pad(now.getHours())}:${pad(now.getMinutes())}.
-Próximos dias (use para converter "sábado", "semana que vem" etc. em datas; um dia da semana sem mais detalhes é a próxima ocorrência, hoje incluído): ${days}.
-Quem está pedindo: ${P[me]} (código ${me}). "Eu", "mim", "pra mim" se referem a essa pessoa. Se ninguém for citado, use "ambos".
-
-Tarefas atuais (p: ivan | joyce | ambos; d: data AAAA-MM-DD; h: hora HH:MM; c: categoria; r: repetição d=diária s=semanal m=mensal):
-${JSON.stringify(tasks)}
-
-Lista de compras:
-${JSON.stringify(shop)}
-
-${hist?`Conversa recente no chat do casal (mais antiga primeiro):\n${hist}\n\nVocê foi chamado nessa conversa. Responda como participante, em tom leve, curto e direto, usando o contexto acima.\n\n`:''}Pedido: «${q}»
-
-Responda SOMENTE com um objeto JSON neste formato:
-{"resposta": "texto curto em português do Brasil, falando direto com quem pediu, sem travessões", "acoes": [ ... ]}
-
-Ações possíveis em "acoes":
-{"tipo":"criar_tarefa","t":"título curto","d":"AAAA-MM-DD ou vazio","h":"HH:MM ou vazio","p":"ivan|joyce|ambos","c":"${CATS.join('|')} ou vazio","r":"|d|s|m","n":"nota opcional"}
-{"tipo":"atualizar_tarefa","id":"id existente", ...apenas os campos que mudam}
-{"tipo":"concluir_tarefa","id":"id existente"}
-{"tipo":"excluir_tarefa","id":"id existente"}
-{"tipo":"adicionar_compra","t":"item"}
-{"tipo":"marcar_compra","id":"id existente"}
-{"tipo":"remover_compra","id":"id existente"}
-
-Regras: faça só o que foi pedido. Títulos curtos e naturais, com inicial maiúscula. Itens de mercado vão para a lista de compras, um por ação, a menos que a pessoa peça uma tarefa. Se o pedido for só uma pergunta (ex.: o que temos na semana), deixe "acoes" vazio e responda listando o essencial com datas e responsáveis. Só exclua algo se o pedido disser claramente. Se faltar informação essencial, não invente: pergunte na resposta e deixe "acoes" vazio. Na resposta, diga em uma ou duas frases o que foi feito.`}
+let IAMAP={};
+function buildPrompt(q,hist){const now=new Date(),td=today(),wd=new Intl.DateTimeFormat('pt-BR',{weekday:'short'});IAMAP={};
+  const days=[...Array(14)].map((_,i)=>{const d=addDays(td,i);return wd.format(parse(d)).replace('.','').slice(0,3)+' '+d}).join(', ');
+  const recent=Date.now()-864e5;
+  const tasks=[...S.tarefas.values()].filter(t=>!t.done||t.doneAt>recent).sort(byTime).slice(0,60).map((t,i)=>{const k='t'+(i+1);IAMAP[k]=t.id;
+    return [k,t.t.slice(0,60),t.p,t.d||'',t.h||'',t.c||'',t.r||'',t.done?'feita':'',t.n?t.n.slice(0,60):''].join('|').replace(/\|+$/,'')}).join('\n')||'(nenhuma)';
+  const shop=[...S.compras.values()].sort((a,b)=>a.ct-b.ct).slice(0,60).map((x,i)=>{const k='c'+(i+1);IAMAP[k]=x.id;return k+'|'+x.t.slice(0,40)+(x.done?'|carrinho':'')}).join('\n')||'(vazia)';
+  return `Assistente do app de tarefas do casal ${P.ivan} (ivan) e ${P.joyce} (joyce). Pede: ${P[me]} (${me}); "eu/mim" = essa pessoa; sem ninguém citado = ambos.
+Agora: ${td} ${pad(now.getHours())}:${pad(now.getMinutes())}. Dias: ${days}. Dia da semana sem detalhe = próxima ocorrência, hoje incluído.
+Tarefas (id|título|p|data|hora|categoria|repete d/s/m|feita|nota):
+${tasks}
+Compras (id|item|carrinho):
+${shop}
+${hist?`Chat recente:\n${hist}\nVocê foi chamado no chat: responda curto e leve.\n`:''}Pedido: «${q}»
+Responda apenas com o JSON, sem nenhum texto antes ou depois: {"resposta":"1 ou 2 frases em português, sem travessões","acoes":[...]}
+Ações: {"tipo":"criar_tarefa","t","d","h","p","c","r","n"} (d AAAA-MM-DD, h HH:MM, p ivan|joyce|ambos, c ${CATS.join('|')}, r d|s|m; omita campos vazios) | {"tipo":"atualizar_tarefa","id",só campos que mudam} | {"tipo":"concluir_tarefa","id"} | {"tipo":"excluir_tarefa","id"} | {"tipo":"adicionar_compra","t"} | {"tipo":"marcar_compra","id"} | {"tipo":"remover_compra","id"}
+Regras: faça só o pedido. Itens de mercado vão para compras, um por ação. Pergunta: acoes vazio e responda o essencial. Só exclua se pedido claramente. Faltou dado essencial: pergunte, acoes vazio.`}
 
 function applyActions(acts){const undo=[],lines=[],novasT=[],novasC=[];
-  for(const a of acts.slice(0,40)){if(!a||typeof a!=='object')continue;const id=String(a.id||''),old=S.tarefas.get(id),it=S.compras.get(id);
+  for(const a of acts.slice(0,40)){if(!a||typeof a!=='object')continue;const id=IAMAP[a.id]||String(a.id||''),old=S.tarefas.get(id),it=S.compras.get(id);
     if(a.tipo==='criar_tarefa'){const o=clean('tarefas',uid(),{...a,c:CATS.includes(a.c)?a.c:'',done:false,ct:Date.now(),by:me});if(!o.t.trim())continue;if(o.r&&!o.d)o.d=today();put('tarefas',o);novasT.push(o.id);undo.push(()=>del('tarefas',o.id));lines.push(`Nova tarefa: ${o.t} (${when(o)}, ${P[o.p]})`)}
     else if(a.tipo==='atualizar_tarefa'&&old){const m={...old};for(const k of ['t','d','h','p','c','r','n'])if(a[k]!==undefined)m[k]=a[k];if(m.c&&!CATS.includes(m.c))m.c=old.c;const o=clean('tarefas',old.id,m);if(!o.t.trim())continue;put('tarefas',o);undo.push(()=>put('tarefas',old));lines.push(`Alterada: ${o.t} (${when(o)}, ${P[o.p]})`)}
     else if(a.tipo==='concluir_tarefa'&&old&&!old.done){undo.push(complete(old).undo);lines.push('Concluída: '+old.t)}
@@ -340,7 +326,7 @@ $('#af').addEventListener('submit',async e=>{e.preventDefault();const q=$('#aq')
   catch(err){aShow(iaErro(err))}
   finally{abusy=false;$('#asend').disabled=false}});
 async function askChat(q){if(thinking)return;thinking=true;forceBottom=true;render();
-  const hist=[...S.mensagens.values()].sort((a,b)=>a.ts-b.ts).slice(-20).map(m=>`${P[m.a]}: ${m.t.slice(0,400)}`).join('\n');
+  const hist=[...S.mensagens.values()].sort((a,b)=>a.ts-b.ts).slice(-8).map(m=>`${P[m.a]}: ${m.t.slice(0,200)}`).join('\n');
   try{const r=await chamarIA(buildPrompt(q,hist));const res=applyActions(Array.isArray(r&&r.acoes)?r.acoes:[]);
     const m={id:uid(),a:'ia',by:me,t:String((r&&r.resposta)||(res.lines.length?'Pronto.':'Não encontrei nada para fazer.')).slice(0,4000),ts:Date.now(),ch:res.lines};
     if(res.undo.length)undos[m.id]=res.undo;thinking=false;forceBottom=true;put('mensagens',m,{novo:true})}
