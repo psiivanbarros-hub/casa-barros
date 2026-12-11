@@ -67,7 +67,7 @@ function del(col,id){S[col].delete(id);render();saveCache();
 function fail(e){console.error(e);toast(navigator.onLine?'Não foi possível salvar. Tente de novo.':'Sem internet. A alteração não foi salva.');setTimeout(loadAll,1500)}
 function avisar(tipo,ids){if(!ids.length)return;sb.functions.invoke('push',{body:{tipo,ids}}).catch(()=>{})}
 
-function toast(msg,undo){$('#toastMsg').textContent=msg;undoFn=undo||null;$('#undo').hidden=!undo;$('#toast').classList.add('on');clearTimeout(tt);tt=setTimeout(()=>$('#toast').classList.remove('on'),undo?5000:2800)}
+function toast(msg,undo){$('#toastMsg').textContent=msg;undoFn=undo||null;$('#undo').hidden=!undo;$('#toast').classList.add('on');clearTimeout(tt);tt=setTimeout(()=>$('#toast').classList.remove('on'),undo?6500:2800)}
 function setStatus(cls){$('#sync').className=cls||''}
 
 const mine=t=>who==='todos'||t.p===who||t.p==='ambos';
@@ -537,10 +537,12 @@ $('#af').addEventListener('submit',async e=>{e.preventDefault();const q=$('#aq')
   abusy=true;const bt=$('#asend');bt.disabled=true;bt.classList.add('busy');bt.textContent='Enviando';$('#achg').innerHTML='';$('#aundo').hidden=true;
   $('#aq').value='';$('#aqd').hidden=false;$('#aqd').textContent='Você pediu: '+q;aShow('Pensando…');$('#aout').classList.add('wait');
   try{const r=await chamarIA(buildPrompt(q));const res=applyActions(Array.isArray(r&&r.acoes)?r.acoes:[]);
-    aShow(String((r&&r.resposta)||(res.lines.length?'Pronto.':'Não encontrei nada para fazer.')));
-    $('#achg').innerHTML=res.lines.map(l=>`<li>${esc(l)}</li>`).join('');
-    if(res.undo.length){aUndo=res.undo;$('#aundo').hidden=false}
-    $('#aq').placeholder='Quer pedir mais alguma coisa?'}
+    const resp=String((r&&r.resposta)||(res.lines.length?'Pronto.':'Não encontrei nada para fazer.'));
+    if(res.undo.length){const u=res.undo;micStop();$('#ask').hidden=true;$('#aout').hidden=true;$('#aqd').hidden=true;
+      const curto=res.lines.length===1?res.lines[0]:`Pronto: ${res.lines.length} alterações feitas`;
+      toast(curto,()=>{u.slice().reverse().forEach(f=>f());toast('Alterações desfeitas')});return}
+    aShow(resp);$('#achg').innerHTML=res.lines.map(l=>`<li>${esc(l)}</li>`).join('');
+    $('#aq').placeholder='Quer perguntar mais alguma coisa?'}
   catch(err){aShow(iaErro(err));if(!$('#aq').value)$('#aq').value=q}
   finally{abusy=false;bt.disabled=false;bt.classList.remove('busy');bt.textContent='Enviar';$('#aout').classList.remove('wait')}});
 $('#aq').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!matchMedia('(pointer:coarse)').matches){e.preventDefault();$('#af').requestSubmit()}});
