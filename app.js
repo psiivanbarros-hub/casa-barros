@@ -459,10 +459,10 @@ async function loadPhoto(){const c=ls.get('casa.foto',null);if(c)showPhoto(c);
   const{data}=await sb.from('fotos').select('data').eq('id','capa').maybeSingle();
   if(data&&data.data){if(data.data!==c){showPhoto(data.data);ls.set('casa.foto',data.data)}}else if(!c)showPhoto(null)}
 function pickPhoto(){$('#fotoin').click()}
-$('#nophoto').addEventListener('click',pickPhoto);$('#trocafoto').addEventListener('click',()=>{$('#nc').hidden=true;pickPhoto()});
+$('#logo').addEventListener('click',pickPhoto);$('#trocafoto').addEventListener('click',()=>{$('#nc').hidden=true;pickPhoto()});
 $('#fotoin').addEventListener('change',async e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(!f)return;
-  try{const bmp=await createImageBitmap(f);const k=Math.min(1,1400/Math.max(bmp.width,bmp.height));const cv=document.createElement('canvas');cv.width=Math.round(bmp.width*k);cv.height=Math.round(bmp.height*k);
-    cv.getContext('2d').drawImage(bmp,0,0,cv.width,cv.height);const url=cv.toDataURL('image/jpeg',.8);showPhoto(url);ls.set('casa.foto',url);
+  try{const bmp=await createImageBitmap(f);const sq=Math.min(bmp.width,bmp.height),sx=(bmp.width-sq)/2,sy=Math.max(0,(bmp.height-sq)*.3);
+    const cv=document.createElement('canvas');cv.width=cv.height=360;cv.getContext('2d').drawImage(bmp,sx,sy,sq,sq,0,0,360,360);const url=cv.toDataURL('image/jpeg',.82);showPhoto(url);ls.set('casa.foto',url);
     const{error}=await sb.from('fotos').upsert({id:'capa',data:url});toast(error?'Não foi possível salvar a foto.':'Foto atualizada')}
   catch(err){console.error(err);toast('Não foi possível abrir essa foto.')}});
 
