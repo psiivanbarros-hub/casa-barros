@@ -100,9 +100,10 @@ function vTarefas(){if(mode==='loading')return void($('#tlist').innerHTML=loadin
   const td=today(),tm=addDays(td,1),wk=addDays(td,7);let all=[...S.tarefas.values()].filter(mine);
   if(q){const s=norm(q);all=all.filter(t=>norm(t.t+' '+t.c+' '+t.n).includes(s))}
   const open=all.filter(t=>!t.done).sort(byTime);
-  const g=[['Atrasadas',t=>t.d&&t.d<td,'warn'],['Hoje',t=>t.d===td],['Amanhã',t=>t.d===tm],['Próximos 7 dias',t=>t.d>tm&&t.d<=wk],['Mais adiante',t=>t.d>wk],['Sem data',t=>!t.d]];
   const done=all.filter(t=>t.done).sort((a,b)=>b.doneAt-a.doneAt).slice(0,50);
-  let h=g.map(([n,f,c])=>sec(n,open.filter(f),'list',c)).join('');
+  const yr=td.slice(0,4),dias=[...new Set(open.filter(t=>t.d&&t.d>=td).map(t=>t.d))].sort();
+  const dayTitle=d=>{const f=cap(fLong.format(parse(d)))+(d.slice(0,4)!==yr?' de '+d.slice(0,4):'');return d===td?'Hoje · '+f:d===tm?'Amanhã · '+f:f};
+  let h=sec('Atrasadas',open.filter(t=>t.d&&t.d<td),'list','warn')+dias.map(d=>sec(dayTitle(d),open.filter(t=>t.d===d),'day',d===td?'today':'')).join('')+sec('Sem data',open.filter(t=>!t.d),'list');
   if(!open.length)h=`<p class="empty">${q?'Nenhuma tarefa encontrada.':'Nenhuma tarefa pendente. Toque em + para criar a primeira.'}</p>`;
   if(done.length)h+=`<details class="old"><summary>Concluídas recentemente (${done.length})</summary><ul class="list">${done.map(t=>row(t,'list')).join('')}</ul></details>`;
   const op=$('#tlist details[open]');$('#tlist').innerHTML=h;if(op&&$('#tlist details'))$('#tlist details').open=true}
