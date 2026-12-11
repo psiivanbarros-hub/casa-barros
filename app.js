@@ -76,6 +76,8 @@ function relDay(d){const td=today();if(d===td)return'Hoje';if(d===addDays(td,1))
 function nextDate(d,r){if(r==='d')return addDays(d,1);if(r==='s')return addDays(d,7);const x=parse(d),day=x.getDate();x.setDate(1);x.setMonth(x.getMonth()+1);const dim=new Date(x.getFullYear(),x.getMonth()+1,0).getDate();x.setDate(Math.min(day,dim));return iso(x)}
 const when=t=>t.d?relDay(t.d)+(t.h?' às '+t.h:''):'sem data';
 
+function arow(t){const m=[];if(t.c)m.push(esc(t.c));if(t.r)m.push('↻ '+R[t.r]);if(t.n)m.push('nota');
+  return`<li class="task arow p-${t.p} ${t.done?'done':''}" data-id="${esc(t.id)}"><span class="ahora">${t.h?esc(t.h):'Dia todo'}</span><button class="body" data-act="edit"><span class="tt">${esc(t.t)}</span>${m.length?`<span class="meta">${m.join(' · ')}</span>`:''}</button><span class="who">${esc(P[t.p])}</span></li>`}
 function row(t,ctx){const m=[];if(t.h)m.push(t.h);if(t.d&&ctx!=='day')m.push(relDay(t.d));if(t.c)m.push(esc(t.c));if(t.r)m.push('↻ '+R[t.r]);if(t.n)m.push('nota');
   return`<li class="task p-${t.p} ${t.done?'done':''}" data-id="${esc(t.id)}"><button class="chk" data-act="toggle" aria-label="${t.done?'Desmarcar':'Concluir'}: ${esc(t.t)}"></button><button class="body" data-act="edit"><span class="tt">${esc(t.t)}</span>${m.length?`<span class="meta">${m.join(' · ')}</span>`:''}</button><span class="who">${esc(P[t.p])}</span></li>`}
 function sec(title,list,ctx,cls){if(!list.length)return'';return`<h2 class="sec ${cls||''}">${title} <span>${list.length}</span></h2><ul class="list">${list.map(t=>row(t,ctx)).join('')}</ul>`}
@@ -121,7 +123,7 @@ function vAgenda(){const[y,m]=cur.split('-').map(Number),first=new Date(y,m-1,1)
     c+=`<button class="day ${s===td?'td':''} ${s===sel?'sel':''}" data-day="${s}" aria-label="${fLong.format(parse(s))}, ${l.length} tarefas"><b>${d}</b><span class="dots">${l.slice(0,4).map(t=>`<i class="p-${t.p} ${t.done?'o':''}"></i>`).join('')}</span></button>`}
   $('#mtitle').textContent=cap(fMonth.format(first));$('#grid').innerHTML=c;
   const list=(by[sel]||[]).sort(byTime);$('#dtitle').textContent=cap(fLong.format(parse(sel)));
-  $('#dlist').innerHTML=loading()||(list.length?`<ul class="list">${list.map(t=>row(t,'day')).join('')}</ul>`:'<p class="empty">Nada marcado neste dia.</p>')}
+  $('#dlist').innerHTML=loading()||(list.length?`<ul class="list">${list.map(arow).join('')}</ul>`:'<p class="empty">Nada marcado neste dia.</p>')}
 
 /* ---------- devocional ---------- */
 const DEV={dados:null,carregando:false,erro:'',plano:{},lidos:new Set(),em:{},sel:0};
