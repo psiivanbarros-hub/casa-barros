@@ -12,7 +12,7 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
 const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
-const P={ivan:'Ivan',joyce:'Joyce',ambos:'Os dois',claude:'Claude',ia:'Gemini'};
+const P={ivan:'Ivan',joyce:'Joyce',ambos:'Os dois',claude:'Claude',ia:'Claude'};
 const R={'':'Não repete',d:'Todo dia',s:'Toda semana',m:'Todo mês'};
 const CATS=['Casa','Contas','Saúde','Compromissos','Mercado','Lazer','Outros'];
 const fLong=new Intl.DateTimeFormat('pt-BR',{weekday:'long',day:'numeric',month:'long'});
@@ -109,11 +109,11 @@ function vChat(){const box=$('#msgs');if(mode==='loading'){box.innerHTML=loading
   const list=[...S.mensagens.values()].sort((a,b)=>a.ts-b.ts);
   const near=innerHeight+scrollY>=document.documentElement.scrollHeight-160;
   let h='',last='';
-  if(!list.length&&!thinking)h=`<p class="empty">Nenhuma mensagem ainda. Escreva um recado para ${esc(P[me==='ivan'?'joyce':'ivan'])}, ou toque na estrela ao lado do campo para chamar o Gemini. Começar a mensagem com "Gemini," também chama ele.</p>`;
+  if(!list.length&&!thinking)h=`<p class="empty">Nenhuma mensagem ainda. Escreva um recado para ${esc(P[me==='ivan'?'joyce':'ivan'])}, ou toque na estrela ao lado do campo para chamar o Claude. Começar a mensagem com "Claude," também chama ele.</p>`;
   for(const m of list){const d=iso(new Date(m.ts));if(d!==last){h+=`<p class="dsep">${relDay(d)}</p>`;last=d}
     const tm=new Date(m.ts),eu=m.a===me,cl=m.a==='claude'||m.a==='ia';
     h+=`<div class="msg ${cl?'cl':eu?'me':'ot'} p-${cl?'ambos':m.a}">${eu?'':`<span class="from">${esc(P[m.a])}${cl&&m.by?' para '+esc(P[m.by]):''}</span>`}<p>${esc(m.t)}</p>${m.ch.length?`<ul>${m.ch.map(c=>`<li>${esc(c)}</li>`).join('')}</ul>`:''}${undos[m.id]?`<button class="link sm" data-undo="${esc(m.id)}">Desfazer essas alterações</button>`:''}<span class="tm">${pad(tm.getHours())}:${pad(tm.getMinutes())}</span></div>`}
-  if(thinking)h+='<div class="msg cl p-ambos"><span class="from">Gemini</span><p>Pensando…</p></div>';
+  if(thinking)h+='<div class="msg cl p-ambos"><span class="from">Claude</span><p>Pensando…</p></div>';
   box.innerHTML=h;
   if(near||forceBottom){forceBottom=false;requestAnimationFrame(()=>scrollTo(0,document.documentElement.scrollHeight))}
   const mx=list.length?list[list.length-1].ts:0;if(mx>seen){seen=mx;ls.set('casa.seen',seen)}}
@@ -141,7 +141,7 @@ function toggle(id){const t=S.tarefas.get(id);if(!t)return;
 
 function grow(){const t=$('#min');t.style.height='auto';t.style.height=Math.min(t.scrollHeight+3,120)+'px'}
 function sendMsg(ask){const t=$('#min').value.trim();if(!t||!me||mode==='loading')return;
-  const call=ask||/^@?(gemini|ia)\b/i.test(t);
+  const call=ask||/^@?(claude|gemini|ia)\b/i.test(t);
   put('mensagens',{id:uid(),a:me,t:t.slice(0,4000),ts:Date.now(),ch:[]},{novo:true});
   $('#min').value='';grow();forceBottom=true;render();if(call)askChat(t)}
 $('#mform').addEventListener('submit',e=>{e.preventDefault();sendMsg(false)});
@@ -269,7 +269,7 @@ $('#psw').addEventListener('change',e=>{e.target.checked?pushEnable():pushDisabl
 $('#ptest').addEventListener('click',async()=>{$('#ptest').disabled=true;const{data,error}=await sb.functions.invoke('push',{body:{tipo:'teste'}});$('#ptest').disabled=false;
   toast(error?'Não foi possível enviar o teste.':(data&&data.ok)?'Teste enviado. Deve chegar em instantes.':'Nenhum celular inscrito ainda.')});
 
-/* ---------- assistente (Gemini) ---------- */
+/* ---------- assistente (Claude) ---------- */
 function buildPrompt(q,hist){const now=new Date(),td=today(),wd=new Intl.DateTimeFormat('pt-BR',{weekday:'short'});
   const days=[...Array(21)].map((_,i)=>{const d=addDays(td,i);return wd.format(parse(d)).replace('.','')+' '+d}).join(', ');
   const recent=Date.now()-3*864e5;
@@ -318,12 +318,13 @@ async function chamarIA(prompt){const{data,error}=await sb.functions.invoke('ia'
   if(error){let c='';try{const b=await error.context.json();c=b&&b.erro}catch(x){}throw new Error(c||'falhou')}
   if(!data||!data.ok)throw new Error((data&&data.erro)||'falhou');return data.data}
 function iaErro(e){const c=e&&e.message;
-  return c==='sem_chave'?'O Gemini ainda não foi ligado: falta colocar a chave da API no Supabase.':
+  return c==='sem_chave'?'O Claude ainda não foi ligado: falta colocar a chave da API no Supabase.':
     c==='limite_diario'?'Vocês chegaram ao limite de pedidos de hoje. Amanhã volta a funcionar.':
-    c==='gemini_chave'?'O Google recusou a chave do Gemini. Confira a chave e o faturamento no AI Studio.':
-    c==='gemini_limite'?'O Gemini está ocupado agora. Tente de novo em um minuto.':
+    c==='ia_chave'?'A chave do Claude foi recusada. Confira a chave no Console da Anthropic e no Supabase.':
+    c==='ia_sem_credito'?'Os créditos da API do Claude acabaram. É preciso colocar mais no Console da Anthropic.':
+    c==='ia_ocupada'?'O Claude está ocupado agora. Tente de novo em um minuto.':
     c==='resposta_invalida'?'Não consegui entender a resposta. Tente de novo com outras palavras.':
-    navigator.onLine?'Não foi possível falar com o Gemini agora. Tente de novo.':'Sem internet agora.'}
+    navigator.onLine?'Não foi possível falar com o Claude agora. Tente de novo.':'Sem internet agora.'}
 function aShow(t){$('#aout').hidden=false;$('#atext').textContent=t}
 function openAsk(){$('#ask').hidden=false;setTimeout(()=>$('#aq').focus(),60)}
 $('#askbar').addEventListener('click',openAsk);

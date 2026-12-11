@@ -87,7 +87,7 @@ header .wrap.info{padding-bottom:6px}
       <button class="chip p-ivan" data-who="ivan"><i></i><span data-name="ivan">Ivan</span></button>
       <button class="chip p-joyce" data-who="joyce"><i></i><span data-name="joyce">Joyce</span></button>
     </div>
-    <button class="askbar" id="askbar"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2c.4 4.6 2.4 7 7 7.5-4.6.5-6.6 2.9-7 7.5-.4-4.6-2.4-7-7-7.5 4.6-.5 6.6-2.9 7-7.5zM19 15c.2 2 1 3 3 3.2-2 .2-2.8 1.2-3 3.2-.2-2-1-3-3-3.2 2-.2 2.8-1.2 3-3.2z"/></svg><b>Pedir ao Gemini</b><em>ex.: dentista da Joyce dia 18 às 15h</em></button>
+    <button class="askbar" id="askbar"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2c.4 4.6 2.4 7 7 7.5-4.6.5-6.6 2.9-7 7.5-.4-4.6-2.4-7-7-7.5 4.6-.5 6.6-2.9 7-7.5zM19 15c.2 2 1 3 3 3.2-2 .2-2.8 1.2-3 3.2-.2-2-1-3-3-3.2 2-.2 2.8-1.2 3-3.2z"/></svg><b>Pedir ao Claude</b><em>ex.: dentista da Joyce dia 18 às 15h</em></button>
   </div>
 </header>
 <input type="file" id="fotoin" accept="image/*" hidden>
@@ -188,7 +188,7 @@ details.old{margin-top:20px}details.old summary{cursor:pointer;color:var(--mut);
     <div class="comp"><div class="wrap">
       <form id="mform" autocomplete="off">
         <textarea id="min" rows="1" maxlength="4000" placeholder="Mensagem" aria-label="Mensagem"></textarea>
-        <button type="button" class="ib" id="mia" aria-label="Enviar e chamar o Gemini"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2c.4 4.6 2.4 7 7 7.5-4.6.5-6.6 2.9-7 7.5-.4-4.6-2.4-7-7-7.5 4.6-.5 6.6-2.9 7-7.5zM19 15c.2 2 1 3 3 3.2-2 .2-2.8 1.2-3 3.2-.2-2-1-3-3-3.2 2-.2 2.8-1.2 3-3.2z"/></svg></button>
+        <button type="button" class="ib" id="mia" aria-label="Enviar e chamar o Claude"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2c.4 4.6 2.4 7 7 7.5-4.6.5-6.6 2.9-7 7.5-.4-4.6-2.4-7-7-7.5 4.6-.5 6.6-2.9 7-7.5zM19 15c.2 2 1 3 3 3.2-2 .2-2.8 1.2-3 3.2-.2-2-1-3-3-3.2 2-.2 2.8-1.2 3-3.2z"/></svg></button>
         <button class="ib" id="msend" aria-label="Enviar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h13M13 6l6 6-6 6"/></svg></button>
       </form>
     </div></div>
@@ -321,7 +321,7 @@ details.old{margin-top:20px}details.old summary{cursor:pointer;color:var(--mut);
 <div class="sheet" id="ask" hidden>
   <div class="scrim" data-aclose></div>
   <form class="panel" id="af" autocomplete="off">
-    <h2>Pedir ao Gemini</h2>
+    <h2>Pedir ao Claude</h2>
     <label>O que você precisa?<textarea id="aq" rows="3" maxlength="1500" placeholder="Ex.: levar o carro na oficina sábado às 9, e coloca ração e café na lista"></textarea></label>
     <div class="ex" id="aex"><button type="button">O que temos para essa semana?</button><button type="button">Passa as atrasadas para amanhã</button><button type="button">Coloca na lista: arroz, feijão e ovos</button></div>
     <div class="aout" id="aout" hidden aria-live="polite"><p id="atext"></p><ul id="achg"></ul><button type="button" class="link" id="aundo" hidden>Desfazer essas alterações</button></div>
@@ -347,6 +347,6 @@ details.old{margin-top:20px}details.old summary{cursor:pointer;color:var(--mut);
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="app.js?v=3"></script>
+<script src="app.js?v=4"></script>
 </body>
 </html>

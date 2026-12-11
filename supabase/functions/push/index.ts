@@ -21,7 +21,7 @@ async function config() {
 }
 async function nomes() {
   const { data } = await admin.from("membros").select("pessoa,nome");
-  const n: Record<string, string> = { ivan: "Ivan", joyce: "Joyce", claude: "Claude", ia: "Gemini" };
+  const n: Record<string, string> = { ivan: "Ivan", joyce: "Joyce", claude: "Claude", ia: "Claude" };
   for (const r of data ?? []) n[r.pessoa] = r.nome;
   return n;
 }
