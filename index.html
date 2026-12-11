@@ -397,6 +397,7 @@ h2.sec+.list+details.later,.list+details.later{margin-top:26px}
 .pmenu button em:empty{display:none}
 .pmenu hr{border:0;border-top:1px solid var(--line);margin:4px 6px}
 .pmsair,.pmsair svg{color:var(--acc)!important}
+.pmenu [data-m=ia] svg{color:var(--am)}
 .logo[aria-expanded=true]{box-shadow:0 0 0 4px color-mix(in srgb,var(--acc) 22%,transparent)}
 .lstrip{height:12px;border-radius:6px;background:#efe4d6 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='12'%3E%3Cpath d='M6 0l6 6-6 6-6-6z' fill='%23c63a31'/%3E%3Cpath d='M18 0l6 6-6 6-6-6z' fill='%23c9a45c'/%3E%3Cpath d='M30 0l6 6-6 6-6-6z' fill='%232a8594'/%3E%3Cpath d='M42 0l6 6-6 6-6-6z' fill='%23fcfaf7'/%3E%3C/svg%3E") repeat-x}
 </style>
@@ -430,6 +431,7 @@ h2.sec+.list+details.later,.list+details.later{margin-top:26px}
 
 <div id="pmenu" class="pmenu" role="menu" hidden>
   <div class="pmhead"><span id="pmname"></span><small id="pmmail"></small></div>
+  <button role="menuitem" data-m="ia"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2c.4 4.6 2.4 7 7 7.5-4.6.5-6.6 2.9-7 7.5-.4-4.6-2.4-7-7-7.5 4.6-.5 6.6-2.9 7-7.5zM19 15c.2 2 1 3 3 3.2-2 .2-2.8 1.2-3 3.2-.2-2-1-3-3-3.2 2-.2 2.8-1.2 3-3.2z"/></svg><span>Falar com o Claude</span></button>
   <button role="menuitem" data-m="dev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.5C10.5 5 8 4.5 4 4.5v14c4 0 6.5.5 8 2 1.5-1.5 4-2 8-2v-14c-4 0-6.5.5-8 2z"/><path d="M12 6.5v14"/></svg><span>Devocional</span><em id="pmdev"></em></button>
   <button role="menuitem" data-m="siri"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span>Atalho da Siri</span></button>
   <button role="menuitem" data-m="notif"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 21h4"/></svg><span>Notificações e ajustes</span></button>
@@ -533,6 +535,6 @@ h2.sec+.list+details.later,.list+details.later{margin-top:26px}
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="app.js?v=25"></script>
+<script src="app.js?v=26"></script>
 </body>
 </html>

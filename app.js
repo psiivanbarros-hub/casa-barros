@@ -179,7 +179,7 @@ function pmOpen(){const n=devHoje(),lido=n&&DEV.lidos.has(me+'|'+n);$('#pmname')
 function pmClose(){$('#pmenu').hidden=true;$('#logo').setAttribute('aria-expanded','false')}
 $('#logo').addEventListener('click',e=>{e.stopPropagation();$('#pmenu').hidden?pmOpen():pmClose()});
 $('#pmenu').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(!b)return;e.stopPropagation();pmClose();const m=b.dataset.m;
-  if(m==='dev')go('dev');else if(m==='siri')openSiri(false);else if(m==='notif')openNC();else if(m==='foto')pickPhoto();else if(m==='sair')$('#sair').click()});
+  if(m==='ia')openAsk();else if(m==='dev')go('dev');else if(m==='siri')openSiri(false);else if(m==='notif')openNC();else if(m==='foto')pickPhoto();else if(m==='sair')$('#sair').click()});
 document.addEventListener('click',e=>{if(!$('#pmenu').hidden&&!e.target.closest('#pmenu'))pmClose()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#pmenu').hidden)pmClose()});
 
