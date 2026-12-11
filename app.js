@@ -564,7 +564,9 @@ addEventListener('resize',()=>{if(pk)pkPlace(pk.el,pk.inp._pkb)});
 document.addEventListener('scroll',()=>{if(pk)pkPlace(pk.el,pk.inp._pkb)},true);
 enhancePickers();
 
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker' in navigator){const hadSW=!!navigator.serviceWorker.controller;let reloading=false;
+  navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(reg=>{const up=()=>reg.update().catch(()=>{});document.addEventListener('visibilitychange',()=>{if(!document.hidden)up()});setInterval(up,30*60e3)}).catch(()=>{});
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadSW&&!reloading){reloading=true;location.reload()}})}
 navigator.serviceWorker&&navigator.serviceWorker.addEventListener('message',e=>{if(e.data&&e.data.go)go(e.data.go)});
 bellCount();go(location.hash.slice(1)||'hoje');
 async function start(){
