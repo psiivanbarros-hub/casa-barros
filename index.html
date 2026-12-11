@@ -184,7 +184,6 @@ details.old{margin-top:20px}details.old summary{cursor:pointer;color:var(--mut);
   </section>
 
   <section class="view" id="v-casa" hidden>
-    <div class="subseg" role="group" aria-label="Seção"><button data-sub="contas">Contas</button><button data-sub="cecilia">Cecília</button></div>
     <div id="casa"></div>
   </section>
 
@@ -415,22 +414,6 @@ details.old{margin-top:20px}details.old summary{cursor:pointer;color:var(--mut);
   </form>
 </div>
 
-<div class="sheet" id="sce" hidden>
-  <div class="scrim" data-xclose></div>
-  <form class="panel" id="ef" autocomplete="off">
-    <h2 id="etitle">Novo remédio</h2>
-    <input type="hidden" id="ek">
-    <label id="etl">Remédio<input id="et" required maxlength="100"></label>
-    <div id="eremw">
-      <label style="margin-bottom:6px">Horários</label>
-      <div class="hsl"><span id="ehs" class="hsl"></span><button type="button" class="link sm" id="ehsadd">+ horário</button></div>
-    </div>
-    <div class="two"><label id="edl">Começa em<input type="date" id="ed"></label><label id="eatew">Até (opcional)<input type="date" id="eate"></label></div>
-    <label id="enl">Dose e observações<textarea id="en" rows="3" maxlength="2000"></textarea></label>
-    <div class="acts"><button type="button" class="ghost danger" id="edel">Excluir</button><button type="button" class="ghost" id="eend">Encerrar</button><button type="button" class="ghost" data-xclose>Cancelar</button><button class="pri">Salvar</button></div>
-  </form>
-</div>
-
 <div class="sheet" id="ssemp" hidden>
   <div class="scrim" data-xclose></div>
   <div class="panel">
@@ -479,6 +462,6 @@ details.old{margin-top:20px}details.old summary{cursor:pointer;color:var(--mut);
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="app.js?v=9"></script>
+<script src="app.js?v=10"></script>
 </body>
 </html>

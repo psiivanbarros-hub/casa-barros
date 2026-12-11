@@ -10,7 +10,7 @@ const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 
 const ISO = /^\d{4}-\d\d-\d\d$/;
 const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 const dm = (d: string) => d ? d.slice(8, 10) + "/" + d.slice(5, 7) : "";
-const CATS = ["Casa", "Contas", "Saúde", "Cecília", "Compromissos", "Mercado", "Lazer", "Outros"];
+const CATS = ["Casa", "Contas", "Saúde", "Compromissos", "Mercado", "Lazer", "Outros"];
 
 function diaSP(add = 0) {
   return new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date(Date.now() + add * 864e5));
@@ -85,12 +85,12 @@ Deno.serve(async (req) => {
     let resposta = "";
     if (podeIA) {
       await admin.from("ia_uso").upsert({ pessoa: eu, dia, n: (uso?.n ?? 0) + 1 });
-      const r = await claude(`Assistente do app de tarefas do casal Ivan (ivan) e Joyce (joyce); a filha é Cecília. Pede: ${eu}; "eu/mim" = essa pessoa; sem ninguém citado = ambos.
+      const r = await claude(`Assistente do app de tarefas do casal Ivan (ivan) e Joyce (joyce). Pede: ${eu}; "eu/mim" = essa pessoa; sem ninguém citado = ambos.
 Dias: ${dias}. Dia da semana sem detalhe = próxima ocorrência, hoje incluído.
 Pedido falado à Siri: «${pedido}»
 Responda apenas com o JSON, sem texto antes ou depois: {"resposta":"1 frase curta em português, para ser falada, sem travessões","acoes":[...]}
 Ações: {"tipo":"criar_tarefa","t","d","h","p","c"} (d AAAA-MM-DD, h HH:MM, p ivan|joyce|ambos, c ${CATS.join("|")}; omita vazios) | {"tipo":"adicionar_compra","t"} (um item por ação, inicial maiúscula) | {"tipo":"criar_conta","t","valor":número,"venc":"AAAA-MM-DD","p","r":"m|a"}
-Regras: itens de mercado vão para compras. Consulta ou vacina da Cecília = tarefa com c Cecília. Se não entender, acoes vazio e diga isso na resposta.`);
+Regras: itens de mercado vão para compras. Se não entender, acoes vazio e diga isso na resposta.`);
       if (r && Array.isArray(r.acoes)) { acoes = r.acoes.slice(0, 20); resposta = String(r.resposta ?? ""); }
     }
     if (!acoes.length && !resposta) {
