@@ -57,14 +57,25 @@ async function enviar(pessoas: string[], payload: Record<string, unknown>) {
 }
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...cors, "Content-Type": "application/json" } });
 
-async function evento(req: Request, body: { tipo?: string; ids?: string[] }) {
-  const jwt = (req.headers.get("Authorization") ?? "").replace(/^Bearer /, "");
-  const { data: u } = await admin.auth.getUser(jwt);
-  const email = u?.user?.email?.toLowerCase();
-  if (!email) return json({ erro: "sem login" }, 401);
-  const { data: m } = await admin.from("membros").select("pessoa").ilike("email", email).maybeSingle();
-  if (!m) return json({ erro: "sem acesso" }, 403);
-  const eu = m.pessoa as string, outro = eu === "ivan" ? "joyce" : "ivan";
+const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+const dm = (d: string) => d ? d.slice(8, 10) + "/" + d.slice(5, 7) : "";
+
+async function evento(req: Request, body: { tipo?: string; ids?: string[]; de?: string; acao?: string }) {
+  let eu = "";
+  if (body.acao === "interno") {
+    const c = await config();
+    if (req.headers.get("x-cron-secret") !== c.cron_secret || !["ivan", "joyce"].includes(String(body.de))) return json({ erro: "proibido" }, 403);
+    eu = String(body.de);
+  } else {
+    const jwt = (req.headers.get("Authorization") ?? "").replace(/^Bearer /, "");
+    const { data: u } = await admin.auth.getUser(jwt);
+    const email = u?.user?.email?.toLowerCase();
+    if (!email) return json({ erro: "sem login" }, 401);
+    const { data: m } = await admin.from("membros").select("pessoa").ilike("email", email).maybeSingle();
+    if (!m) return json({ erro: "sem acesso" }, 403);
+    eu = m.pessoa as string;
+  }
+  const outro = eu === "ivan" ? "joyce" : "ivan";
   const n = await nomes();
   const ids = (body.ids ?? []).slice(0, 50).map(String);
   if (body.tipo !== "teste" && !ids.length) return json({ ok: 0 });
@@ -92,6 +103,12 @@ async function evento(req: Request, body: { tipo?: string; ids?: string[] }) {
     const itens = rows.map((r) => r.t);
     const bodyTxt = itens.slice(0, 5).join(", ") + (itens.length > 5 ? ` e mais ${itens.length - 5}` : "");
     return json({ ok: await enviar([outro], { title: `${n[eu]} adicionou na lista de compras`, body: bodyTxt, url: "./#compras", tag: "compras" }) });
+  }
+  if (body.tipo === "conta") {
+    const { data: rows } = await admin.from("contas").select("t,valor,venc").in("id", ids).eq("pago", false);
+    if (!rows?.length) return json({ ok: 0 });
+    const txt = rows.slice(0, 3).map((r) => `${r.t} ${brl.format(Number(r.valor) || 0)}, vence ${dm(r.venc)}`).join("; ");
+    return json({ ok: await enviar([outro], { title: rows.length > 1 ? `${n[eu]} adicionou ${rows.length} contas` : `${n[eu]} adicionou uma conta`, body: txt, url: "./#contas", tag: "conta-" + ids[0] }) });
   }
   if (body.tipo === "teste") {
     return json({ ok: await enviar([eu], { title: "Casa Barros", body: "As notificações estão funcionando neste aparelho.", url: "./#hoje", tag: "teste" }) });
@@ -123,6 +140,28 @@ async function lembretes() {
       if (await marcar(`${r.id}|${hoje}|${r.h}|antes`)) {
         ok += await enviar(alvo, { title: `Em ${at - agora} min: ${r.t}`, body: `Às ${r.h}, ${para}.`, url: "./#hoje", tag: "lembrete-" + r.id });
       }
+    }
+  }
+  // remédios da Cecília: aviso na hora, para os dois
+  const { data: rems } = await admin.from("cecilia").select("id,t,n,d,ate,hs").eq("k", "remedio").eq("ativo", true).neq("hs", "");
+  for (const r of rems ?? []) {
+    if ((r.d && r.d > hoje) || (r.ate && r.ate < hoje)) continue;
+    for (const h of String(r.hs).split(",")) {
+      const [hh, mm] = h.split(":").map(Number);
+      const at = hh * 60 + mm;
+      if (agora >= at && agora < at + 10 && await marcar(`rem|${r.id}|${hoje}|${h}`)) {
+        ok += await enviar(["ivan", "joyce"], { title: `Remédio da Cecília: ${r.t}`, body: `Horário das ${h}${r.n ? ". " + String(r.n).slice(0, 120) : "."}`, url: "./#cecilia", tag: "rem-" + r.id + h });
+      }
+    }
+  }
+  // contas: aviso 2 dias antes e no dia, às 9h
+  if (agora >= 9 * 60 && agora < 9 * 60 + 10) {
+    const em2 = hojeSP(2);
+    const { data: cs } = await admin.from("contas").select("id,t,valor,venc,p").eq("pago", false).in("venc", [hoje, em2]);
+    for (const c of cs ?? []) {
+      if (!(await marcar(`conta|${c.id}|${c.venc}|${c.venc === hoje ? "hoje" : "antes"}`))) continue;
+      const alvo = c.p === "ambos" ? ["ivan", "joyce"] : [c.p];
+      ok += await enviar(alvo, { title: c.venc === hoje ? `Vence hoje: ${c.t}` : `Vence em 2 dias: ${c.t}`, body: `${brl.format(Number(c.valor) || 0)}, vencimento ${dm(c.venc)}.`, url: "./#contas", tag: "conta-" + c.id });
     }
   }
   if (agora >= 7 * 60 && agora < 7 * 60 + 10) {

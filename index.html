@@ -183,6 +183,11 @@ details.old{margin-top:20px}details.old summary{cursor:pointer;color:var(--mut);
     <div id="clist"></div>
   </section>
 
+  <section class="view" id="v-casa" hidden>
+    <div class="subseg" role="group" aria-label="Seção"><button data-sub="contas">Contas</button><button data-sub="cecilia">Cecília</button></div>
+    <div id="casa"></div>
+  </section>
+
   <section class="view" id="v-chat" hidden>
     <div id="msgs"></div>
     <div class="comp"><div class="wrap">
@@ -197,7 +202,8 @@ details.old{margin-top:20px}details.old summary{cursor:pointer;color:var(--mut);
 
 <style>
 .tabs{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:5}
-.tabs .wrap{display:grid;grid-template-columns:repeat(5,1fr)}
+.tabs .wrap{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));padding-inline:max(2vw,6px)}
+.tab{font-size:11.5px!important;letter-spacing:-.1px}
 .tab{position:relative}
 .badge{position:absolute;top:8px;left:calc(50% + 6px);min-width:18px;height:18px;border-radius:9px;background:var(--acc);color:#fff;font-size:11px;font-weight:700;display:grid;place-items:center;padding:0 5px}
 .tab{min-height:64px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:12px;font-weight:600;color:var(--mut)}
@@ -272,6 +278,40 @@ details.old{margin-top:20px}details.old summary{cursor:pointer;color:var(--mut);
 #lform label{display:grid;gap:6px;font-size:13px;font-weight:600;color:var(--mut)}
 #lform input{min-height:50px;border-radius:12px;border:1.5px solid var(--line);background:#fff;padding:10px 14px;font-size:16px;color:var(--ink)}
 #lerr{color:var(--acc);font-size:14px;min-height:20px}
+.subseg{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:14px;background:var(--card);margin-top:16px}
+.subseg button{min-height:42px;border-radius:10px;font-weight:700;color:var(--mut);font-size:15px}
+.subseg button[aria-pressed=true]{background:#fff;color:var(--ink);box-shadow:0 1px 4px #2b25301f}
+.big small{font-size:16px;font-weight:600;color:var(--mut)}
+.addrow{width:100%;margin-top:14px;min-height:50px;border-radius:14px;border:1.5px dashed color-mix(in srgb,var(--acc) 45%,transparent);color:var(--acc);font-weight:700}
+.val{flex:none;font-weight:700;font-size:15px;font-variant-numeric:tabular-nums}
+.conta.done .val{color:var(--mut);font-weight:500}
+.conta.late .meta{color:var(--acc);font-weight:600}
+.cbtns{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:8px;margin-top:14px}
+.cbtns button{min-height:50px;padding:4px 8px;border-radius:14px;border:1.5px solid var(--line);background:#fff;font-weight:700;font-size:14px;line-height:1.2;color:var(--ink)}
+.pill{flex:none;width:28px;height:28px;display:grid;place-items:center;font-size:18px}
+.task.nota{padding-left:2px}
+.kcard,.ccard{margin-top:12px!important;color:var(--ink)!important;text-align:left}
+.kcard.warn{color:var(--acc)!important;border-color:color-mix(in srgb,var(--acc) 40%,transparent)}
+.kcard span:first-child,.ccard span:first-child{display:flex;flex-direction:column;padding:10px 0}
+.kcard small,.ccard small{font-weight:500;color:var(--mut);font-size:13px}
+.ccard{color:var(--jo)!important}
+.semprebtn{width:100%;margin-top:12px;min-height:52px;border-radius:14px;background:color-mix(in srgb,var(--am) 12%,#fff);border:1.5px solid color-mix(in srgb,var(--am) 35%,transparent);display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 14px;text-align:left}
+.semprebtn span{display:flex;align-items:center;gap:8px;color:var(--am)}.semprebtn svg{width:20px;height:20px}
+.semprebtn b{color:var(--ink)}.semprebtn em{font-style:normal;font-size:13px;color:var(--mut);text-align:right}
+.fav{flex:none;width:40px;height:44px;display:grid;place-items:center;color:#c9c0c8}.fav svg{width:20px;height:20px}
+.fav.on{color:var(--am)}.fav.on svg{fill:currentColor}
+.item.done .fav{display:none}
+.srow{display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--line)}
+.srow label{flex:1;display:flex!important;align-items:center;gap:12px!important;min-height:52px;font-size:16px!important;color:var(--ink)!important;font-weight:600!important;grid-template-columns:none}
+.srow input{width:22px!important;height:22px;min-height:0!important;accent-color:var(--shop);flex:none}
+.srow em{font-style:normal;font-weight:500;font-size:12px;color:var(--mut);margin-left:auto}
+.srow input:disabled+span{color:var(--mut)}
+#selist{list-style:none;margin:0;padding:0;max-height:46vh;overflow:auto}
+.hsl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.hsi{display:flex;align-items:center}.hsi input{width:122px!important}.hsi .x{width:36px;height:44px}
+.steps{margin:0;padding-left:22px;display:grid;gap:8px;font-size:15px}
+.steps b{font-weight:700}
+.urlrow{display:flex;gap:8px}.urlrow input{flex:1;font-size:13px!important;color:var(--mut)!important}
 .lstrip{height:12px;border-radius:6px;background:#efe4d6 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='12'%3E%3Cpath d='M6 0l6 6-6 6-6-6z' fill='%23c63a31'/%3E%3Cpath d='M18 0l6 6-6 6-6-6z' fill='%23c9a45c'/%3E%3Cpath d='M30 0l6 6-6 6-6-6z' fill='%232a8594'/%3E%3Cpath d='M42 0l6 6-6 6-6-6z' fill='%23fcfaf7'/%3E%3C/svg%3E") repeat-x}
 </style>
 <nav class="tabs" aria-label="Seções"><div class="wrap">
@@ -279,6 +319,7 @@ details.old{margin-top:20px}details.old summary{cursor:pointer;color:var(--mut);
   <button class="tab" data-go="tarefas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 6 2 2 4-4M3 16l2 2 4-4M13 7h8M13 17h8"/></svg>Tarefas</button>
   <button class="tab" data-go="agenda"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Agenda</button>
   <button class="tab" data-go="compras"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 8H6"/><circle cx="10" cy="20.5" r="1"/><circle cx="17" cy="20.5" r="1"/></svg>Compras</button>
+  <button class="tab" data-go="casa"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11 12 4l9 7v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="M12 18s-3.5-2.1-3.5-4.3A1.8 1.8 0 0 1 12 13a1.8 1.8 0 0 1 3.5.7C15.5 15.9 12 18 12 18z"/></svg>Casa</button>
   <button class="tab" data-go="chat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-9l-5 4v-4H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/></svg>Conversa<span class="badge" id="badge" hidden></span></button>
 </div></nav>
 <button id="fab" aria-label="Nova tarefa">+</button>
@@ -313,6 +354,7 @@ details.old{margin-top:20px}details.old summary{cursor:pointer;color:var(--mut);
       <button type="button" class="link sm" id="ptest" hidden style="justify-self:start">Enviar notificação de teste</button>
     </div>
     <label class="sw"><span>Som com o app aberto</span><input type="checkbox" id="nsnd"></label>
+    <button type="button" class="semprebtn" id="siriopen"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><b>Atalho da Siri</b></span><em>configurar</em></button>
     <div class="acct"><span id="meinfo"></span><span><button type="button" class="link sm" id="trocafoto">Trocar foto</button> · <button type="button" class="link sm" id="sair">Sair</button></span></div>
     <div class="acts"><button type="button" class="pri" data-nclose>Fechar</button></div>
   </div>
@@ -327,6 +369,70 @@ details.old{margin-top:20px}details.old summary{cursor:pointer;color:var(--mut);
     <div class="aout" id="aout" hidden aria-live="polite"><p id="atext"></p><ul id="achg"></ul><button type="button" class="link" id="aundo" hidden>Desfazer essas alterações</button></div>
     <div class="acts"><button type="button" class="ghost" data-aclose>Fechar</button><button class="pri" id="asend">Enviar</button></div>
   </form>
+</div>
+
+
+<div class="sheet" id="skc" hidden>
+  <div class="scrim" data-xclose></div>
+  <form class="panel" id="kf" autocomplete="off">
+    <h2 id="ktitle">Nova conta</h2>
+    <label>Conta<input id="kt" required maxlength="80" placeholder="Ex.: Luz, internet, condomínio"></label>
+    <div class="two"><label>Valor (R$)<input id="kv" inputmode="decimal" placeholder="0,00" maxlength="14"></label><label>Vencimento<input type="date" id="kd" required></label></div>
+    <fieldset class="seg"><legend>Quem paga</legend>
+      <label class="p-ivan"><input type="radio" name="kp" value="ivan"><span data-name="ivan">Ivan</span></label>
+      <label class="p-joyce"><input type="radio" name="kp" value="joyce"><span data-name="joyce">Joyce</span></label>
+      <label class="p-ambos"><input type="radio" name="kp" value="ambos"><span>Os dois</span></label>
+    </fieldset>
+    <label>Repetir<select id="kr"></select></label>
+    <label>Notas<textarea id="kn" rows="2" maxlength="500" placeholder="Ex.: débito automático, pagar pelo app do banco"></textarea></label>
+    <div class="acts"><button type="button" class="ghost danger" id="kdel">Excluir</button><button type="button" class="ghost" data-xclose>Cancelar</button><button class="pri">Salvar</button></div>
+  </form>
+</div>
+
+<div class="sheet" id="sce" hidden>
+  <div class="scrim" data-xclose></div>
+  <form class="panel" id="ef" autocomplete="off">
+    <h2 id="etitle">Novo remédio</h2>
+    <input type="hidden" id="ek">
+    <label id="etl">Remédio<input id="et" required maxlength="100"></label>
+    <div id="eremw">
+      <label style="margin-bottom:6px">Horários</label>
+      <div class="hsl"><span id="ehs" class="hsl"></span><button type="button" class="link sm" id="ehsadd">+ horário</button></div>
+    </div>
+    <div class="two"><label id="edl">Começa em<input type="date" id="ed"></label><label id="eatew">Até (opcional)<input type="date" id="eate"></label></div>
+    <label id="enl">Dose e observações<textarea id="en" rows="3" maxlength="2000"></textarea></label>
+    <div class="acts"><button type="button" class="ghost danger" id="edel">Excluir</button><button type="button" class="ghost" id="eend">Encerrar</button><button type="button" class="ghost" data-xclose>Cancelar</button><button class="pri">Salvar</button></div>
+  </form>
+</div>
+
+<div class="sheet" id="ssemp" hidden>
+  <div class="scrim" data-xclose></div>
+  <div class="panel">
+    <h2>Compras de sempre</h2>
+    <p class="nhint">Marque o que está faltando e adicione tudo de uma vez.</p>
+    <ul id="selist"></ul>
+    <form class="add" id="seform" style="margin-top:0"><input id="sein" placeholder="Salvar item, ex.: leite" aria-label="Novo item de sempre" maxlength="80" autocomplete="off"><button>Salvar</button></form>
+    <div class="acts"><button type="button" class="ghost" data-xclose>Fechar</button><button type="button" class="pri" id="seadd">Adicionar na lista</button></div>
+  </div>
+</div>
+
+<div class="sheet" id="ssiri" hidden>
+  <div class="scrim" data-xclose></div>
+  <div class="panel">
+    <h2>Atalho da Siri</h2>
+    <p class="nhint">Diga "E aí Siri, Casa Barros" e fale o pedido, sem abrir o app. Ex.: "coloca leite e pão na lista" ou "lembrar de pagar a luz sexta".</p>
+    <div class="urlrow"><input id="surl" readonly aria-label="Seu endereço pessoal do atalho"><button type="button" class="pri" id="scopy">Copiar</button></div>
+    <p class="nhint">Esse endereço é só seu. Não compartilhe.</p>
+    <ol class="steps">
+      <li>No iPhone, abra o app <b>Atalhos</b> e toque em <b>+</b>.</li>
+      <li>Busque e adicione a ação <b>Ditar Texto</b>.</li>
+      <li>Adicione a ação <b>Obter Conteúdo do URL</b> e cole o endereço copiado no lugar de "URL".</li>
+      <li>Toque na seta dessa ação: <b>Método</b> POST, <b>Corpo da Solicitação</b> JSON. Toque em <b>Adicionar novo campo</b>, escolha <b>Texto</b>, chave <b>texto</b>, e no valor escolha a variável <b>Texto Ditado</b>.</li>
+      <li>Adicione a ação <b>Falar Texto</b> (ela já usa o Conteúdo do URL), para a Siri responder o que foi feito.</li>
+      <li>Toque no nome do atalho no alto e renomeie para <b>Casa Barros</b>.</li>
+    </ol>
+    <div class="acts"><button type="button" class="ghost" id="snew">Criar endereço novo</button><button type="button" class="pri" data-xclose>Fechar</button></div>
+  </div>
 </div>
 
 <div id="login" hidden>
@@ -347,6 +453,6 @@ details.old{margin-top:20px}details.old summary{cursor:pointer;color:var(--mut);
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="app.js?v=5"></script>
+<script src="app.js?v=6"></script>
 </body>
 </html>
