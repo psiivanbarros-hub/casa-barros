@@ -309,7 +309,7 @@ $('#lswap').addEventListener('click',()=>lset(lmode==='criar'?'entrar':'criar'))
 $('#lform').addEventListener('submit',async e=>{e.preventDefault();const email=$('#lemail').value.trim().toLowerCase(),pass=$('#lpass').value;const err=$('#lerr');err.textContent='';
   if(lmode==='criar'){if(pass.length<6)return err.textContent='A senha precisa ter pelo menos 6 caracteres.';if(pass!==$('#lpass2').value)return err.textContent='As duas senhas não são iguais.'}
   $('#lgo').disabled=true;
-  try{const r=lmode==='criar'?await sb.auth.signUp({email,password:pass}):await sb.auth.signInWithPassword({email,password:pass});
+  try{const r=lmode==='criar'?await sb.auth.signUp({email,password:pass,options:{emailRedirectTo:location.origin+location.pathname}}):await sb.auth.signInWithPassword({email,password:pass});
     if(r.error){const m=r.error.message||'';err.textContent=/Invalid login/i.test(m)?'E-mail ou senha incorretos.':/already registered|already been registered/i.test(m)?'Esse e-mail já tem senha. Use "Já tenho senha".':/Database error|acesso/i.test(m)?'Este e-mail não tem acesso ao Casa Barros.':/confirm/i.test(m)?'Confirme seu e-mail pelo link que enviamos e depois entre aqui.':'Não foi possível entrar: '+m;return}
     if(!r.data.session){err.textContent='Enviamos um e-mail de confirmação. Abra o link e depois entre aqui com sua senha.';lset('entrar');return}
     await enter(r.data.session)}
