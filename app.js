@@ -124,16 +124,22 @@ function vAgenda(){const[y,m]=cur.split('-').map(Number),first=new Date(y,m-1,1)
   $('#dlist').innerHTML=loading()||(list.length?`<ul class="list">${list.map(t=>row(t,'day')).join('')}</ul>`:'<p class="empty">Nada marcado neste dia.</p>')}
 
 /* ---------- devocional ---------- */
-const DEV={dados:null,carregando:false,erro:'',inicio:'',inicioOutro:'',lidos:new Set(),sel:0};
+const DEV={dados:null,carregando:false,erro:'',plano:{},lidos:new Set(),em:{},sel:0};
 const outroDe=p=>p==='ivan'?'joyce':'ivan';
 const devTotal=()=>DEV.dados?DEV.dados.length:112;
 const diasEntre=(a,b)=>Math.round((parse(b)-parse(a))/864e5);
-function devDia(ini){if(!ini)return 0;return Math.min(devTotal(),Math.max(1,diasEntre(ini,today())+1))}
-function devHoje(){return devDia(DEV.inicio)}
-async function loadDev(){if(!sb||!me)return;try{const[a,b]=await Promise.all([sb.from('dev_plano').select('id,inicio'),sb.from('dev_lido').select('pessoa,n')]);
-  const pl=Object.fromEntries((a.data||[]).map(r=>[r.id,r.inicio]));DEV.inicio=pl[me]||'';DEV.inicioOutro=pl[outroDe(me)]||'';DEV.lidos=new Set((b.data||[]).map(r=>r.pessoa+'|'+r.n));ls.set('casa.dev',{me,inicio:DEV.inicio,inicioOutro:DEV.inicioOutro,lidos:[...DEV.lidos]});
+// posição de cada um: segue a leitura. Se leu hoje, o dia lido continua sendo o "de hoje"; no dia seguinte avança.
+function devPos(p){const pl=DEV.plano[p],desde=(pl&&pl.desde)||0;let last=0,lastEm=0;for(const k of DEV.lidos){const[q,n]=k.split('|'),em=DEV.em[k]||0;if(q===p&&em>=desde&&+n>last){last=+n;lastEm=em}}
+  if(!pl&&!last)return{dia:0,last:0,hojeLido:false};const base=(pl&&pl.dia)||1;
+  if(last>=base){const hl=lastEm&&iso(new Date(lastEm))===today();return{dia:Math.min(devTotal(),hl?last:last+1),last,hojeLido:hl}}
+  return{dia:base,last,hojeLido:false}}
+function devDia(p){return devPos(p).dia}
+function devHoje(){return devDia(me)}
+async function loadDev(){if(!sb||!me)return;try{const[a,b]=await Promise.all([sb.from('dev_plano').select('id,inicio,dia,updated_at'),sb.from('dev_lido').select('pessoa,n,em')]);
+  if(a.error||b.error)throw a.error||b.error;DEV.plano=Object.fromEntries((a.data||[]).map(r=>[r.id,{inicio:r.inicio,dia:r.dia||1,desde:Date.parse(r.updated_at)||0}]));DEV.lidos=new Set();DEV.em={};for(const r of b.data||[]){const k=r.pessoa+'|'+r.n;DEV.lidos.add(k);DEV.em[k]=+r.em||0}
+  ls.set('casa.dev',{me,plano:DEV.plano,em:DEV.em});if(devHoje()&&!DEV.dados)devCarregar();
   if(view==='dev'||view==='hoje')render()}catch(e){console.error(e)}}
-{const c=ls.get('casa.dev',null);if(c&&c.me){DEV.inicio=c.inicio||'';DEV.inicioOutro=c.inicioOutro||'';DEV.lidos=new Set(c.lidos||[])}}
+{const c=ls.get('casa.dev',null);if(c&&c.plano){DEV.plano=c.plano;DEV.em=c.em||{};DEV.lidos=new Set(Object.keys(DEV.em))}}
 async function devCarregar(){if(DEV.dados||DEV.carregando)return;DEV.carregando=true;DEV.erro='';if(view==='dev')vDev();
   try{const[{data:k,error},res]=await Promise.all([sb.rpc('chave_devocional'),fetch('dados/devocional.bin')]);if(error||!k)throw new Error('chave');if(!res.ok)throw new Error('arquivo');
     const buf=new Uint8Array(await res.arrayBuffer());const key=await crypto.subtle.importKey('raw',Uint8Array.from(atob(k),c=>c.charCodeAt(0)),'AES-GCM',false,['decrypt']);
@@ -141,17 +147,17 @@ async function devCarregar(){if(DEV.dados||DEV.carregando)return;DEV.carregando=
     const txt=await new Response(new Blob([gz]).stream().pipeThrough(new DecompressionStream('gzip'))).text();DEV.dados=JSON.parse(txt)}
   catch(e){console.error(e);DEV.erro=navigator.onLine?'Não foi possível abrir o devocional agora. Tente de novo.':'Sem internet para abrir o devocional.'}
   finally{DEV.carregando=false;render()}}
-function devCard(){const n=devHoje();if(!n)return'';const lido=DEV.lidos.has(me+'|'+n),d=DEV.dados&&DEV.dados[n-1];
-  return`<button class="shopcard dcard ${lido?'ok':''}" data-go="dev"><span><b>${lido?'✓ ':''}Devocional · Dia ${n}</b><small>${d?esc(d.titulo):'Toque para ler o de hoje'}</small></span><span aria-hidden="true">→</span></button>`}
+function devCard(){const ps=devPos(me),n=ps.dia;if(!n)return'';const d=DEV.dados&&DEV.dados[n-1],t=d?esc(d.titulo):'';
+  return`<button class="shopcard dcard ${ps.hojeLido?'ok':''}" data-go="dev"><span><b>${ps.hojeLido?'✓ ':''}Devocional · Dia ${n}</b><small>${ps.hojeLido?`Lido hoje${t?': '+t:''}.${n<devTotal()?' Amanhã: Dia '+(n+1)+'.':''}`:(t||'Toque para ler o de hoje')}</small></span><span aria-hidden="true">→</span></button>`}
 const parasHtml=l=>l.map(p=>`<p>${esc(p)}</p>`).join('');
 function vDev(){const box=$('#devbox');if(!box)return;if(!me)return;
   if(!DEV.dados){box.innerHTML=DEV.erro?`<p class="empty">${esc(DEV.erro)}</p><button class="addrow" data-act="devretry">Tentar de novo</button>`:'<p class="empty">Abrindo o devocional…</p>';if(!DEV.erro)devCarregar();return}
   const tot=devTotal(),hj=devHoje();
-  if(!DEV.inicio){box.innerHTML=`<div class="hero devintro"><p class="sub" style="margin:0 0 4px">Devocional Glorify</p><p class="big">${tot} dias</p><p class="sub">4 temas, 16 semanas. Um devocional por dia, no seu próprio ritmo: cada um tem o seu progresso. ${DEV.inicioOutro?esc(P[outroDe(me)])+' está no Dia '+devDia(DEV.inicioOutro)+'.':''}</p><button class="pri" data-act="devstart">Começar hoje com o Dia 1</button></div>`;return}
-  let n=DEV.sel||hj;n=Math.min(tot,Math.max(1,n));const d=DEV.dados[n-1],outro=outroDe(me),no=devDia(DEV.inicioOutro);
+  if(!devHoje()){box.innerHTML=`<div class="hero devintro"><p class="sub" style="margin:0 0 4px">Devocional Glorify</p><p class="big">${tot} dias</p><p class="sub">4 temas, 16 semanas. Um devocional por dia, no seu próprio ritmo: cada um tem o seu progresso. ${devDia(outroDe(me))?esc(P[outroDe(me)])+' está no Dia '+devDia(outroDe(me))+'.':''}</p><button class="pri" data-act="devstart">Começar hoje com o Dia 1</button></div>`;return}
+  let n=DEV.sel||hj;n=Math.min(tot,Math.max(1,n));const d=DEV.dados[n-1],outro=outroDe(me),no=devDia(outro);
   const eu=DEV.lidos.has(me+'|'+n),ele=DEV.lidos.has(outro+'|'+n),nl=[...DEV.lidos].filter(x=>x.startsWith(me+'|')).length;
   const opts=DEV.dados.map(x=>`${x.dia===1?`<optgroup label="${esc('Tema '+x.temaN+' · Semana '+x.semana+': '+x.semanaTitulo)}">`:''}<option value="${x.n}" ${x.n===n?'selected':''}>${x.n===hj?'Hoje · ':''}Dia ${x.n}: ${esc(x.titulo)}</option>${x.dia===7?'</optgroup>':''}`).join('');
-  box.innerHTML=`<div class="devnav"><button class="nav2" data-act="devprev" ${n<=1?'disabled':''} aria-label="Dia anterior">‹</button><div><b>Dia ${n} <small>de ${tot}</small></b><span>${n===hj?'Devocional de hoje':n<hj?'Dia anterior':'Ainda não chegou'}</span></div><button class="nav2" data-act="devnext" ${n>=tot?'disabled':''} aria-label="Próximo dia">›</button></div>
+  box.innerHTML=`<div class="devnav"><button class="nav2" data-act="devprev" ${n<=1?'disabled':''} aria-label="Dia anterior">‹</button><div><b>Dia ${n} <small>de ${tot}</small></b><span>${n===hj?(devPos(me).hojeLido?'Lido hoje':'Devocional de hoje'):n<hj?'Já passou':'Ainda não chegou'}</span></div><button class="nav2" data-act="devnext" ${n>=tot?'disabled':''} aria-label="Próximo dia">›</button></div>
    <p class="devtema">Tema ${d.temaN}: ${esc(d.tema)} · Semana ${d.semana}: ${esc(d.semanaTitulo)}</p>
    ${n!==hj?`<button class="link sm" data-act="devhoje">Voltar para o de hoje (Dia ${hj})</button>`:''}
    <article class="devtxt">
@@ -165,14 +171,17 @@ function vDev(){const box=$('#devbox');if(!box)return;if(!me)return;
    <div class="devfoot"><button class="pri devlido ${eu?'on':''}" data-act="devlido">${eu?'✓ Você leu':'Marcar como lido'}</button><span class="p-${outro}"><i></i>${esc(P[outro])} ${no?(no===n?'está neste dia'+(ele?' e já leu':''):'está no Dia '+no):'ainda não começou'}${no!==n&&ele?' · já leu este':''}</span></div>
    <p class="nhint" style="text-align:center">Você leu ${nl} de ${tot} dias.</p>
    <label class="devir">Ir para outro dia<select id="devsel">${opts}</select></label>
-   ${n!==hj?`<button class="link sm" data-act="devset">Usar o Dia ${n} como o devocional de hoje</button>`:''}`;
+   ${n!==hj?`<button class="link sm" data-act="devset">Continuar a partir do Dia ${n}</button>`:''}`;
   $('#devsel').onchange=e=>{DEV.sel=+e.target.value;vDev();scrollTo(0,0)}}
 async function devAct(a){const n=DEV.sel||devHoje();
   if(a==='devretry'){DEV.erro='';return devCarregar()}
-  if(a==='devstart'||a==='devset'){const ini=a==='devstart'?today():addDays(today(),-(n-1));DEV.inicio=ini;DEV.sel=0;render();const{error}=await sb.from('dev_plano').upsert({id:me,inicio:ini,updated_at:new Date().toISOString()});if(error){toast('Não foi possível salvar.');loadDev()}else toast(a==='devstart'?'Bom começo! Dia 1 de hoje.':'Pronto, o Dia '+n+' é o de hoje.');return}
+  if(a==='devstart'||a==='devset'){const dia=a==='devstart'?1:n,ini=(DEV.plano[me]&&DEV.plano[me].inicio)||today();
+    const agora=Date.now();DEV.plano[me]={inicio:ini,dia,desde:agora};DEV.sel=0;render();
+    const r1=await sb.from('dev_plano').upsert({id:me,inicio:ini,dia,updated_at:new Date(agora).toISOString()});
+    if(r1.error){toast('Não foi possível salvar.');loadDev()}else toast(a==='devstart'?'Bom começo! Dia 1 de hoje.':'Pronto, você continua do Dia '+dia+'.');return}
   if(a==='devprev'||a==='devnext'){DEV.sel=Math.min(devTotal(),Math.max(1,n+(a==='devnext'?1:-1)));vDev();scrollTo(0,0);return}
   if(a==='devhoje'){DEV.sel=0;vDev();scrollTo(0,0);return}
-  if(a==='devlido'){const k=me+'|'+n,had=DEV.lidos.has(k);had?DEV.lidos.delete(k):DEV.lidos.add(k);vDev();
+  if(a==='devlido'){const k=me+'|'+n,had=DEV.lidos.has(k);if(had){DEV.lidos.delete(k);delete DEV.em[k]}else{DEV.lidos.add(k);DEV.em[k]=Date.now()}vDev();
     const q=had?sb.from('dev_lido').delete().eq('pessoa',me).eq('n',n):sb.from('dev_lido').upsert({pessoa:me,n,em:Date.now()});const{error}=await q;if(error){toast('Não foi possível salvar.');loadDev()}else if(!had)toast('Leitura marcada. Bom dia de fé!')}}
 
 /* ---------- menu da foto ---------- */
