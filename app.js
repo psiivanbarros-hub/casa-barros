@@ -448,19 +448,23 @@ function micStart(){if(abusy)return;
 $('#amic').addEventListener('click',()=>recOn?micStop():micStart());
 $('#askmic').addEventListener('click',e=>{e.stopPropagation();openAsk(true);$('#aq').value='';$('#aout').hidden=true;setTimeout(micStart,150)});
 function aShow(t){$('#aout').hidden=false;$('#atext').textContent=t}
-function openAsk(nf){$('#ask').hidden=false;if(!nf)setTimeout(()=>$('#aq').focus(),60)}
+function openAsk(nf){if(!abusy){$('#aout').hidden=true;$('#aqd').hidden=true;$('#aq').placeholder='Ex.: levar o carro na oficina sábado às 9, e coloca ração e café na lista'}$('#ask').hidden=false;if(!nf)setTimeout(()=>$('#aq').focus(),60)}
 $('#askbar').addEventListener('click',openAsk);
 $('#aex').addEventListener('click',e=>{const b=e.target.closest('button');if(b){$('#aq').value=b.textContent;$('#aq').focus()}});
 $('#aundo').addEventListener('click',()=>{if(aUndo)aUndo.slice().reverse().forEach(f=>f());aUndo=null;$('#aundo').hidden=true;$('#achg').innerHTML='<li>Alterações desfeitas.</li>'});
-$('#af').addEventListener('submit',async e=>{e.preventDefault();const q=$('#aq').value.trim();if(!q||abusy||!me)return;
+$('#af').addEventListener('submit',async e=>{e.preventDefault();const q=$('#aq').value.trim();if(abusy||!me)return;
+  if(!q){$('#aq').classList.remove('shake');void $('#aq').offsetWidth;$('#aq').classList.add('shake');$('#aq').placeholder='Escreva ou toque em Falar para fazer um novo pedido';$('#aq').focus();return}
   if(mode==='loading')return aShow('Espere as tarefas carregarem e tente de novo.');
-  abusy=true;$('#asend').disabled=true;$('#achg').innerHTML='';$('#aundo').hidden=true;aShow('Pensando…');
+  abusy=true;const bt=$('#asend');bt.disabled=true;bt.classList.add('busy');bt.textContent='Enviando';$('#achg').innerHTML='';$('#aundo').hidden=true;
+  $('#aq').value='';$('#aqd').hidden=false;$('#aqd').textContent='Você pediu: '+q;aShow('Pensando…');$('#aout').classList.add('wait');
   try{const r=await chamarIA(buildPrompt(q));const res=applyActions(Array.isArray(r&&r.acoes)?r.acoes:[]);
     aShow(String((r&&r.resposta)||(res.lines.length?'Pronto.':'Não encontrei nada para fazer.')));
     $('#achg').innerHTML=res.lines.map(l=>`<li>${esc(l)}</li>`).join('');
-    if(res.undo.length){aUndo=res.undo;$('#aundo').hidden=false;$('#aq').value=''}}
-  catch(err){aShow(iaErro(err))}
-  finally{abusy=false;$('#asend').disabled=false}});
+    if(res.undo.length){aUndo=res.undo;$('#aundo').hidden=false}
+    $('#aq').placeholder='Quer pedir mais alguma coisa?'}
+  catch(err){aShow(iaErro(err));if(!$('#aq').value)$('#aq').value=q}
+  finally{abusy=false;bt.disabled=false;bt.classList.remove('busy');bt.textContent='Enviar';$('#aout').classList.remove('wait')}});
+$('#aq').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!matchMedia('(pointer:coarse)').matches){e.preventDefault();$('#af').requestSubmit()}});
 async function askChat(q){if(thinking)return;thinking=true;forceBottom=true;render();
   const hist=[...S.mensagens.values()].sort((a,b)=>a.ts-b.ts).slice(-8).map(m=>`${P[m.a]}: ${m.t.slice(0,200)}`).join('\n');
   try{const r=await chamarIA(buildPrompt(q,hist));const res=applyActions(Array.isArray(r&&r.acoes)?r.acoes:[]);
