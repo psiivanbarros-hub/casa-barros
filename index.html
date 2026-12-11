@@ -49,6 +49,9 @@ header{position:relative}
 #sync.ok::before{background:#3d8a64}#sync.warn::before{background:#e09a2a}
 #bell{position:relative;width:42px;height:42px;border-radius:50%;background:var(--card);color:var(--ink);display:grid;place-items:center;flex:none}
 #bell svg{width:20px;height:20px}
+.hbtn{width:42px;height:42px;border-radius:50%;background:var(--card);color:var(--ink);display:grid;place-items:center;flex:none}
+.hbtn svg{width:19px;height:19px}.hbtn.spin svg{animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
 #ncount{position:absolute;top:-3px;right:-3px;min-width:18px;height:18px;border-radius:9px;background:var(--acc);color:#fff;font-size:11px;font-weight:700;display:grid;place-items:center;padding:0 5px}
 .strip{height:8px;background:#efe4d6 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='8'%3E%3Cpath d='M4 0l4 4-4 4-4-4z' fill='%23c63a31'/%3E%3Cpath d='M12 0l4 4-4 4-4-4z' fill='%23c9a45c'/%3E%3Cpath d='M20 0l4 4-4 4-4-4z' fill='%232a8594'/%3E%3Cpath d='M28 0l4 4-4 4-4-4z' fill='%23fcfaf7'/%3E%3C/svg%3E") repeat-x;opacity:.9}
 .date{font-size:clamp(30px,8vw,44px);line-height:1.05;font-weight:800;margin:20px 0 4px;text-wrap:balance}
@@ -70,6 +73,7 @@ header .wrap.info{padding-bottom:6px}
       <button class="logo" id="logo" type="button" aria-label="Foto da família"><img id="foto" alt="" hidden><span id="nophoto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 11 12 4l9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg></span></button>
       <div class="brand"><span>Casa Barros</span></div>
       <span id="sync" aria-hidden="true">.</span>
+      <button id="refresh" class="hbtn" aria-label="Atualizar o app" title="Atualizar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v5h-5"/></svg></button>
       <button id="bell" aria-label="Notificações e ajustes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 21h4"/></svg><span id="ncount" hidden></span></button>
     </div>
   </div></div>
@@ -457,6 +461,6 @@ details.old{margin-top:20px}details.old summary{cursor:pointer;color:var(--mut);
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="app.js?v=13"></script>
+<script src="app.js?v=14"></script>
 </body>
 </html>
