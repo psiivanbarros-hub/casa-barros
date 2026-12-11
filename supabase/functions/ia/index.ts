@@ -17,9 +17,37 @@ function parseJson(t: string) {
   return null;
 }
 
+async function gemini(models: string[], key: string, body: unknown) {
+  let last = { status: 0, raw: "", model: "" };
+  for (const model of models) {
+    for (let tentativa = 0; tentativa < 2; tentativa++) {
+      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+        method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": key }, body: JSON.stringify(body),
+      });
+      const raw = await r.text();
+      last = { status: r.status, raw, model };
+      if (r.ok) return last;
+      if (r.status !== 503 && r.status !== 429 && r.status !== 500 && r.status !== 404) return last;
+      if (r.status === 404) break;
+      await new Promise((ok) => setTimeout(ok, 700));
+    }
+  }
+  return last;
+}
+const listaModelos = (v?: string) => (v || "gemini-3.8-flash,gemini-3.7-flash,gemini-3.5-flash").split(",").map((x) => x.trim()).filter(Boolean);
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   try {
+    if (req.headers.get("x-diagnostico")) {
+      const { data: c } = await admin.from("config").select("k,v").in("k", ["cron_secret", "gemini_model"]);
+      const cf = Object.fromEntries((c ?? []).map((r) => [r.k, r.v]));
+      if (req.headers.get("x-diagnostico") !== cf.cron_secret) return json({ erro: "proibido" }, 403);
+      const k = Deno.env.get("GEMINI_API_KEY");
+      if (!k) return json({ temChave: false });
+      const g = await gemini(listaModelos(cf.gemini_model), k, { contents: [{ role: "user", parts: [{ text: "Responda só com a palavra ok." }] }], generationConfig: { maxOutputTokens: 200 } });
+      return json({ temChave: true, model: g.model, status: g.status, resposta: g.raw.slice(0, 400) });
+    }
     const jwt = (req.headers.get("Authorization") ?? "").replace(/^Bearer /, "");
     const { data: u } = await admin.auth.getUser(jwt);
     const email = u?.user?.email?.toLowerCase();
@@ -36,7 +64,6 @@ Deno.serve(async (req) => {
 
     const { data: cfgRows } = await admin.from("config").select("k,v").in("k", ["gemini_model", "ia_limite_dia"]);
     const cfg = Object.fromEntries((cfgRows ?? []).map((r) => [r.k, r.v]));
-    const model = cfg.gemini_model || "gemini-3.8-flash";
     const limite = Number(cfg.ia_limite_dia || 80);
 
     const dia = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
@@ -44,20 +71,15 @@ Deno.serve(async (req) => {
     if ((uso?.n ?? 0) >= limite) return json({ erro: "limite_diario" }, 429);
     await admin.from("ia_uso").upsert({ pessoa: m.pessoa, dia, n: (uso?.n ?? 0) + 1 });
 
-    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-goog-api-key": key },
-      body: JSON.stringify({
-        contents: [{ role: "user", parts: [{ text: prompt }] }],
-        generationConfig: { responseMimeType: "application/json", temperature: 0.3, maxOutputTokens: 4096 },
-      }),
+    const res = await gemini(listaModelos(cfg.gemini_model), key, {
+      contents: [{ role: "user", parts: [{ text: prompt }] }],
+      generationConfig: { responseMimeType: "application/json", temperature: 0.3, maxOutputTokens: 4096 },
     });
-    const raw = await r.text();
-    if (!r.ok) {
-      console.error("gemini", r.status, raw.slice(0, 500));
-      return json({ erro: r.status === 429 ? "gemini_limite" : r.status === 400 || r.status === 403 ? "gemini_chave" : "gemini_falhou", status: r.status }, 502);
+    if (res.status !== 200) {
+      console.error("gemini", res.model, res.status, res.raw.slice(0, 500));
+      return json({ erro: res.status === 429 || res.status === 503 ? "gemini_limite" : res.status === 400 || res.status === 403 ? "gemini_chave" : "gemini_falhou", status: res.status }, 502);
     }
-    const g = JSON.parse(raw);
+    const g = JSON.parse(res.raw);
     const text = (g?.candidates?.[0]?.content?.parts ?? []).map((p: { text?: string }) => p.text ?? "").join("");
     const data = parseJson(text);
     if (!data) return json({ erro: "resposta_invalida" }, 502);
