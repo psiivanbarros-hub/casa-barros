@@ -31,7 +31,7 @@ let sb=null,me='',mode='loading',editing=null,undoFn=null,tt,shownDay=today(),fo
 let seen=+ls.get('casa.seen',0)||0;
 const prefs=ls.get('casa.prefs',{})||{};
 let snd=prefs.snd!==false,who=['todos','ivan','joyce'].includes(prefs.who)?prefs.who:'todos',view='hoje',sel=today(),cur=today().slice(0,7),q='';
-const savePrefs=()=>ls.set('casa.prefs',{who,snd});
+const savePrefs=()=>ls.set('casa.prefs',{who,snd,later:!!prefs.later});
 
 $('#fc').innerHTML='<option value="">Nenhuma</option>'+CATS.map(c=>`<option>${c}</option>`).join('');
 $('#fr').innerHTML=Object.entries(R).map(([k,v])=>`<option value="${k}">${v}</option>`).join('');
@@ -103,10 +103,14 @@ function vTarefas(){if(mode==='loading')return void($('#tlist').innerHTML=loadin
   const done=all.filter(t=>t.done).sort((a,b)=>b.doneAt-a.doneAt).slice(0,50);
   const yr=td.slice(0,4),dias=[...new Set(open.filter(t=>t.d&&t.d>=td).map(t=>t.d))].sort();
   const dayTitle=d=>{const f=cap(fLong.format(parse(d)))+(d.slice(0,4)!==yr?' de '+d.slice(0,4):'');return d===td?'Hoje · '+f:d===tm?'Amanhã · '+f:f};
-  let h=sec('Atrasadas',open.filter(t=>t.d&&t.d<td),'list','warn')+dias.map(d=>sec(dayTitle(d),open.filter(t=>t.d===d),'day',d===td?'today':'')).join('')+sec('Sem data',open.filter(t=>!t.d),'list');
+  const perto=dias.filter(d=>d<=wk),longe=dias.filter(d=>d>wk),nl=open.filter(t=>t.d>wk).length;
+  let h=sec('Atrasadas',open.filter(t=>t.d&&t.d<td),'list','warn')+perto.map(d=>sec(dayTitle(d),open.filter(t=>t.d===d),'day',d===td?'today':'')).join('');
+  if(longe.length)h+=`<details class="later" id="later" ${prefs.later?'open':''}><summary><span>Mais adiante</span><em>${nl} ${nl>1?'tarefas':'tarefa'} depois de ${dm(wk)}</em></summary>${longe.map(d=>sec(dayTitle(d),open.filter(t=>t.d===d),'day')).join('')}</details>`;
+  h+=sec('Sem data',open.filter(t=>!t.d),'list');
   if(!open.length)h=`<p class="empty">${q?'Nenhuma tarefa encontrada.':'Nenhuma tarefa pendente. Toque em + para criar a primeira.'}</p>`;
   if(done.length)h+=`<details class="old"><summary>Concluídas recentemente (${done.length})</summary><ul class="list">${done.map(t=>row(t,'list')).join('')}</ul></details>`;
-  const op=$('#tlist details[open]');$('#tlist').innerHTML=h;if(op&&$('#tlist details'))$('#tlist details').open=true}
+  const op=$('#tlist details.old[open]');$('#tlist').innerHTML=h;if(op&&$('#tlist details.old'))$('#tlist details.old').open=true;
+  const lt=$('#later');if(lt)lt.addEventListener('toggle',()=>{prefs.later=lt.open;savePrefs()})}
 
 function vAgenda(){const[y,m]=cur.split('-').map(Number),first=new Date(y,m-1,1),start=(first.getDay()+6)%7,dim=new Date(y,m,0).getDate(),td=today();
   const by={};for(const t of S.tarefas.values()){if(!t.d||!mine(t))continue;(by[t.d]=by[t.d]||[]).push(t)}
