@@ -12,7 +12,7 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
 const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
-const P={ivan:'Ivan',joyce:'Joyce',ambos:'Os dois',claude:'Claude'};
+const P={ivan:'Ivan',joyce:'Joyce',ambos:'Os dois',claude:'Claude',ia:'Gemini'};
 const R={'':'Não repete',d:'Todo dia',s:'Toda semana',m:'Todo mês'};
 const CATS=['Casa','Contas','Saúde','Compromissos','Mercado','Lazer','Outros'];
 const fLong=new Intl.DateTimeFormat('pt-BR',{weekday:'long',day:'numeric',month:'long'});
@@ -21,6 +21,7 @@ const fMonth=new Intl.DateTimeFormat('pt-BR',{month:'long',year:'numeric'});
 const ls={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}};
 
 const S={tarefas:new Map(),compras:new Map(),mensagens:new Map()};
+const undos={};let thinking=false,aUndo=null,abusy=false;
 let sb=null,me='',mode='loading',editing=null,undoFn=null,tt,shownDay=today(),forceBottom=false,pushOn=false;
 let seen=+ls.get('casa.seen',0)||0;
 const prefs=ls.get('casa.prefs',{})||{};
@@ -33,7 +34,7 @@ $('#fr').innerHTML=Object.entries(R).map(([k,v])=>`<option value="${k}">${v}</op
 function clean(col,id,o){
   const by=['ivan','joyce'].includes(o.by)?o.by:'';
   if(col==='compras')return{id,t:String(o.t||''),done:!!o.done,ct:+o.ct||0,by};
-  if(col==='mensagens')return{id,a:['ivan','joyce','claude'].includes(o.a)?o.a:'ivan',by,t:String(o.t||'').slice(0,4000),ts:+o.ts||0,ch:Array.isArray(o.ch)?o.ch.slice(0,40).map(String):[]};
+  if(col==='mensagens')return{id,a:['ivan','joyce','claude','ia'].includes(o.a)?o.a:'ivan',by,t:String(o.t||'').slice(0,4000),ts:+o.ts||0,ch:Array.isArray(o.ch)?o.ch.slice(0,40).map(String):[]};
   return{id,t:String(o.t||''),d:/^\d{4}-\d\d-\d\d$/.test(o.d)?o.d:'',h:/^\d\d:\d\d$/.test(o.h)?o.h:'',p:['ivan','joyce','ambos'].includes(o.p)?o.p:'ambos',c:String(o.c||''),r:['d','s','m'].includes(o.r)?o.r:'',n:String(o.n||''),done:!!o.done,doneAt:+(o.doneAt??o.done_at)||0,ct:+o.ct||0,by};
 }
 const toRow=(col,o)=>col==='tarefas'?{id:o.id,t:o.t,d:o.d,h:o.h,p:o.p,c:o.c,r:o.r,n:o.n,done:o.done,done_at:o.doneAt,ct:o.ct,by:o.by,updated_at:new Date().toISOString()}
@@ -108,10 +109,11 @@ function vChat(){const box=$('#msgs');if(mode==='loading'){box.innerHTML=loading
   const list=[...S.mensagens.values()].sort((a,b)=>a.ts-b.ts);
   const near=innerHeight+scrollY>=document.documentElement.scrollHeight-160;
   let h='',last='';
-  if(!list.length)h=`<p class="empty">Nenhuma mensagem ainda. Escreva um recado para ${esc(P[me==='ivan'?'joyce':'ivan'])}.</p>`;
+  if(!list.length&&!thinking)h=`<p class="empty">Nenhuma mensagem ainda. Escreva um recado para ${esc(P[me==='ivan'?'joyce':'ivan'])}, ou toque na estrela ao lado do campo para chamar o Gemini. Começar a mensagem com "Gemini," também chama ele.</p>`;
   for(const m of list){const d=iso(new Date(m.ts));if(d!==last){h+=`<p class="dsep">${relDay(d)}</p>`;last=d}
-    const tm=new Date(m.ts),eu=m.a===me,cl=m.a==='claude';
-    h+=`<div class="msg ${cl?'cl':eu?'me':'ot'} p-${cl?'ambos':m.a}">${eu?'':`<span class="from">${esc(P[m.a])}</span>`}<p>${esc(m.t)}</p>${m.ch.length?`<ul>${m.ch.map(c=>`<li>${esc(c)}</li>`).join('')}</ul>`:''}<span class="tm">${pad(tm.getHours())}:${pad(tm.getMinutes())}</span></div>`}
+    const tm=new Date(m.ts),eu=m.a===me,cl=m.a==='claude'||m.a==='ia';
+    h+=`<div class="msg ${cl?'cl':eu?'me':'ot'} p-${cl?'ambos':m.a}">${eu?'':`<span class="from">${esc(P[m.a])}${cl&&m.by?' para '+esc(P[m.by]):''}</span>`}<p>${esc(m.t)}</p>${m.ch.length?`<ul>${m.ch.map(c=>`<li>${esc(c)}</li>`).join('')}</ul>`:''}${undos[m.id]?`<button class="link sm" data-undo="${esc(m.id)}">Desfazer essas alterações</button>`:''}<span class="tm">${pad(tm.getHours())}:${pad(tm.getMinutes())}</span></div>`}
+  if(thinking)h+='<div class="msg cl p-ambos"><span class="from">Gemini</span><p>Pensando…</p></div>';
   box.innerHTML=h;
   if(near||forceBottom){forceBottom=false;requestAnimationFrame(()=>scrollTo(0,document.documentElement.scrollHeight))}
   const mx=list.length?list[list.length-1].ts:0;if(mx>seen){seen=mx;ls.set('casa.seen',seen)}}
@@ -123,7 +125,7 @@ function render(){$('#date').textContent=cap(fLong.format(new Date()));
   document.querySelectorAll('.view').forEach(v=>v.hidden=v.id!=='v-'+view);
   document.querySelectorAll('.tab').forEach(b=>b.dataset.go===view?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
   $('#fab').hidden=view==='compras'||view==='chat';document.body.dataset.v=view;
-  const un=me?[...S.mensagens.values()].filter(m=>m.ts>seen&&m.a!==me).length:0;
+  const un=me?[...S.mensagens.values()].filter(m=>m.ts>seen&&m.a!==me&&!(m.by===me&&(m.a==='ia'||m.a==='claude'))).length:0;
   $('#badge').hidden=!un||view==='chat';$('#badge').textContent=un>9?'9+':un;
   ({hoje:vHoje,tarefas:vTarefas,agenda:vAgenda,compras:vCompras,chat:vChat})[view]()}
 
@@ -138,12 +140,14 @@ function toggle(id){const t=S.tarefas.get(id);if(!t)return;
   if(t.done)return put('tarefas',{...t,done:false,doneAt:0});const r=complete(t);toast(r.msg,r.undo)}
 
 function grow(){const t=$('#min');t.style.height='auto';t.style.height=Math.min(t.scrollHeight+3,120)+'px'}
-function sendMsg(){const t=$('#min').value.trim();if(!t||!me||mode==='loading')return;
+function sendMsg(ask){const t=$('#min').value.trim();if(!t||!me||mode==='loading')return;
+  const call=ask||/^@?(gemini|ia)\b/i.test(t);
   put('mensagens',{id:uid(),a:me,t:t.slice(0,4000),ts:Date.now(),ch:[]},{novo:true});
-  $('#min').value='';grow();forceBottom=true;render()}
-$('#mform').addEventListener('submit',e=>{e.preventDefault();sendMsg()});
+  $('#min').value='';grow();forceBottom=true;render();if(call)askChat(t)}
+$('#mform').addEventListener('submit',e=>{e.preventDefault();sendMsg(false)});
+$('#mia').addEventListener('click',()=>sendMsg(true));
 $('#min').addEventListener('input',grow);
-$('#min').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!matchMedia('(pointer:coarse)').matches){e.preventDefault();sendMsg()}});
+$('#min').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!matchMedia('(pointer:coarse)').matches){e.preventDefault();sendMsg(false)}});
 
 function openSheet(t){editing=t?t.id:null;$('#stitle').textContent=t?'Editar tarefa':'Nova tarefa';$('#fdel').hidden=!t;
   $('#ft').value=t?t.t:'';$('#fd').value=t?t.d:(view==='agenda'?sel:view==='hoje'?today():'');$('#fh').value=t?t.h:'';
@@ -162,10 +166,12 @@ $('#cform').addEventListener('submit',e=>{e.preventDefault();const v=$('#cin').v
 $('#prev').addEventListener('click',()=>{const[y,m]=cur.split('-').map(Number);cur=iso(new Date(y,m-2,1)).slice(0,7);vAgenda()});
 $('#next').addEventListener('click',()=>{const[y,m]=cur.split('-').map(Number);cur=iso(new Date(y,m,1)).slice(0,7);vAgenda()});
 $('#fab').addEventListener('click',()=>openSheet(null));
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('#sheet').hidden)closeSheet();$('#nc').hidden=true}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('#sheet').hidden)closeSheet();$('#nc').hidden=true;$('#ask').hidden=true}});
 
 let armed=null;
-document.addEventListener('click',e=>{const el=e.target.closest('[data-act],[data-go],[data-who],[data-day],[data-close],[data-nclose],#clear');if(!el)return;
+document.addEventListener('click',e=>{const el=e.target.closest('[data-act],[data-go],[data-who],[data-day],[data-close],[data-nclose],[data-aclose],[data-undo],#clear');if(!el)return;
+  if(el.dataset.aclose!==undefined){$('#ask').hidden=true;return}
+  if(el.dataset.undo){const f=undos[el.dataset.undo];delete undos[el.dataset.undo];if(f)f.slice().reverse().forEach(x=>x());toast('Alterações desfeitas');return render()}
   if(el.dataset.nclose!==undefined){$('#nc').hidden=true;return}
   if(el.id==='clear'){if(armed!==el){armed=el;el.textContent='Toque de novo para limpar';setTimeout(()=>{if(armed===el){armed=null;el.textContent='Limpar comprados'}},3000);return}
     armed=null;const got=[...S.compras.values()].filter(x=>x.done);got.forEach(x=>del('compras',x.id));toast('Itens comprados removidos',()=>got.forEach(x=>put('compras',x)));return}
@@ -184,7 +190,8 @@ setInterval(()=>{if(today()!==shownDay){shownDay=today();render()}},60000);
 let nlog=ls.get('casa.nlog',[]);if(!Array.isArray(nlog))nlog=[];
 const saveLog=()=>ls.set('casa.nlog',nlog.slice(0,40));
 const HOUSE='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 11 12 4l9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>';
-const icon=n=>(n.who==='ivan'||n.who==='joyce')?`<span class="ic av p-${n.who}">${esc(P[n.who][0])}</span>`:`<span class="ic">${HOUSE}</span>`;
+const STAR='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2c.4 4.6 2.4 7 7 7.5-4.6.5-6.6 2.9-7 7.5-.4-4.6-2.4-7-7-7.5 4.6-.5 6.6-2.9 7-7.5z"/></svg>';
+const icon=n=>(n.who==='ia'||n.who==='claude')?`<span class="ic cl">${STAR}</span>`:(n.who==='ivan'||n.who==='joyce')?`<span class="ic av p-${n.who}">${esc(P[n.who][0])}</span>`:`<span class="ic">${HOUSE}</span>`;
 function relTime(ts){const d=Date.now()-ts,t=new Date(ts),hm=pad(t.getHours())+':'+pad(t.getMinutes());if(d<60e3)return'agora';if(d<3600e3)return'há '+Math.floor(d/60e3)+' min';const dd=iso(t);return(dd===today()?'hoje':relDay(dd))+' '+hm}
 let ac=null;
 addEventListener('pointerdown',()=>{try{if(!ac)ac=new(window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume()}catch(e){}},{passive:true});
@@ -211,7 +218,7 @@ $('#nsnd').addEventListener('change',e=>{snd=e.target.checked;savePrefs();if(snd
 const forMe=t=>!me||t.p===me||t.p==='ambos';
 let shopQ=[],shopT;
 function onAdded(col,id){const o=S[col].get(id);if(!o||localIds.has(id))return;const quiet=pushOn;
-  if(col==='mensagens'){if(o.a===me)return;if(view==='chat'&&!document.hidden)return;notify({who:o.a,title:P[o.a],body:o.t,go:'chat'},quiet)}
+  if(col==='mensagens'){if(o.a===me||o.by===me)return;if(view==='chat'&&!document.hidden)return;notify({who:o.a,title:P[o.a]+(o.by?' para '+P[o.by]:''),body:o.t,go:'chat'},quiet)}
   else if(col==='tarefas'){if(o.done||o.by===me||!forMe(o))return;
     notify({who:o.by,title:o.by?P[o.by]+' criou uma tarefa':'Nova tarefa',body:`${o.t} · ${when(o)}`+(o.p==='ambos'?' · para os dois':' · para você'),go:o.d===today()?'hoje':'tarefas'},quiet)}
   else if(col==='compras'){if(o.done||o.by===me)return;shopQ.push(o);clearTimeout(shopT);
@@ -261,6 +268,82 @@ function pushRender(){const st=$('#pst'),sw=$('#psw');sw.checked=pushOn;$('#ptes
 $('#psw').addEventListener('change',e=>{e.target.checked?pushEnable():pushDisable()});
 $('#ptest').addEventListener('click',async()=>{$('#ptest').disabled=true;const{data,error}=await sb.functions.invoke('push',{body:{tipo:'teste'}});$('#ptest').disabled=false;
   toast(error?'Não foi possível enviar o teste.':(data&&data.ok)?'Teste enviado. Deve chegar em instantes.':'Nenhum celular inscrito ainda.')});
+
+/* ---------- assistente (Gemini) ---------- */
+function buildPrompt(q,hist){const now=new Date(),td=today(),wd=new Intl.DateTimeFormat('pt-BR',{weekday:'short'});
+  const days=[...Array(21)].map((_,i)=>{const d=addDays(td,i);return wd.format(parse(d)).replace('.','')+' '+d}).join(', ');
+  const recent=Date.now()-3*864e5;
+  const tasks=[...S.tarefas.values()].filter(t=>!t.done||t.doneAt>recent).sort(byTime).slice(0,150).map(t=>{const o={id:t.id,t:t.t,p:t.p};if(t.d)o.d=t.d;if(t.h)o.h=t.h;if(t.c)o.c=t.c;if(t.r)o.r=t.r;if(t.done)o.feita=true;if(t.n)o.n=t.n.slice(0,150);return o});
+  const shop=[...S.compras.values()].sort((a,b)=>a.ct-b.ct).map(x=>x.done?{id:x.id,t:x.t,no_carrinho:true}:{id:x.id,t:x.t});
+  return `Você é o assistente do app "Casa Barros", um organizador de tarefas do dia a dia de um casal, ${P.ivan} (código ivan) e ${P.joyce} (código joyce).
+Hoje: ${cap(fLong.format(now))} (${td}), ${pad(now.getHours())}:${pad(now.getMinutes())}.
+Próximos dias (use para converter "sábado", "semana que vem" etc. em datas; um dia da semana sem mais detalhes é a próxima ocorrência, hoje incluído): ${days}.
+Quem está pedindo: ${P[me]} (código ${me}). "Eu", "mim", "pra mim" se referem a essa pessoa. Se ninguém for citado, use "ambos".
+
+Tarefas atuais (p: ivan | joyce | ambos; d: data AAAA-MM-DD; h: hora HH:MM; c: categoria; r: repetição d=diária s=semanal m=mensal):
+${JSON.stringify(tasks)}
+
+Lista de compras:
+${JSON.stringify(shop)}
+
+${hist?`Conversa recente no chat do casal (mais antiga primeiro):\n${hist}\n\nVocê foi chamado nessa conversa. Responda como participante, em tom leve, curto e direto, usando o contexto acima.\n\n`:''}Pedido: «${q}»
+
+Responda SOMENTE com um objeto JSON neste formato:
+{"resposta": "texto curto em português do Brasil, falando direto com quem pediu, sem travessões", "acoes": [ ... ]}
+
+Ações possíveis em "acoes":
+{"tipo":"criar_tarefa","t":"título curto","d":"AAAA-MM-DD ou vazio","h":"HH:MM ou vazio","p":"ivan|joyce|ambos","c":"${CATS.join('|')} ou vazio","r":"|d|s|m","n":"nota opcional"}
+{"tipo":"atualizar_tarefa","id":"id existente", ...apenas os campos que mudam}
+{"tipo":"concluir_tarefa","id":"id existente"}
+{"tipo":"excluir_tarefa","id":"id existente"}
+{"tipo":"adicionar_compra","t":"item"}
+{"tipo":"marcar_compra","id":"id existente"}
+{"tipo":"remover_compra","id":"id existente"}
+
+Regras: faça só o que foi pedido. Títulos curtos e naturais, com inicial maiúscula. Itens de mercado vão para a lista de compras, um por ação, a menos que a pessoa peça uma tarefa. Se o pedido for só uma pergunta (ex.: o que temos na semana), deixe "acoes" vazio e responda listando o essencial com datas e responsáveis. Só exclua algo se o pedido disser claramente. Se faltar informação essencial, não invente: pergunte na resposta e deixe "acoes" vazio. Na resposta, diga em uma ou duas frases o que foi feito.`}
+
+function applyActions(acts){const undo=[],lines=[],novasT=[],novasC=[];
+  for(const a of acts.slice(0,40)){if(!a||typeof a!=='object')continue;const id=String(a.id||''),old=S.tarefas.get(id),it=S.compras.get(id);
+    if(a.tipo==='criar_tarefa'){const o=clean('tarefas',uid(),{...a,c:CATS.includes(a.c)?a.c:'',done:false,ct:Date.now(),by:me});if(!o.t.trim())continue;if(o.r&&!o.d)o.d=today();put('tarefas',o);novasT.push(o.id);undo.push(()=>del('tarefas',o.id));lines.push(`Nova tarefa: ${o.t} (${when(o)}, ${P[o.p]})`)}
+    else if(a.tipo==='atualizar_tarefa'&&old){const m={...old};for(const k of ['t','d','h','p','c','r','n'])if(a[k]!==undefined)m[k]=a[k];if(m.c&&!CATS.includes(m.c))m.c=old.c;const o=clean('tarefas',old.id,m);if(!o.t.trim())continue;put('tarefas',o);undo.push(()=>put('tarefas',old));lines.push(`Alterada: ${o.t} (${when(o)}, ${P[o.p]})`)}
+    else if(a.tipo==='concluir_tarefa'&&old&&!old.done){undo.push(complete(old).undo);lines.push('Concluída: '+old.t)}
+    else if(a.tipo==='excluir_tarefa'&&old){del('tarefas',id);undo.push(()=>put('tarefas',old));lines.push('Excluída: '+old.t)}
+    else if(a.tipo==='adicionar_compra'){const t=String(a.t||'').trim().slice(0,80);if(!t)continue;const x={id:uid(),t,done:false,ct:Date.now(),by:me};put('compras',x);novasC.push(x.id);undo.push(()=>del('compras',x.id));lines.push('Na lista de compras: '+t)}
+    else if(a.tipo==='marcar_compra'&&it&&!it.done){put('compras',{...it,done:true});undo.push(()=>put('compras',it));lines.push('No carrinho: '+it.t)}
+    else if(a.tipo==='remover_compra'&&it){del('compras',id);undo.push(()=>put('compras',it));lines.push('Saiu da lista: '+it.t)}}
+  if(novasT.length)setTimeout(()=>avisar('tarefa',novasT),1500);if(novasC.length)setTimeout(()=>avisar('compra',novasC),1500);
+  return{undo,lines}}
+
+async function chamarIA(prompt){const{data,error}=await sb.functions.invoke('ia',{body:{prompt}});
+  if(error){let c='';try{const b=await error.context.json();c=b&&b.erro}catch(x){}throw new Error(c||'falhou')}
+  if(!data||!data.ok)throw new Error((data&&data.erro)||'falhou');return data.data}
+function iaErro(e){const c=e&&e.message;
+  return c==='sem_chave'?'O Gemini ainda não foi ligado: falta colocar a chave da API no Supabase.':
+    c==='limite_diario'?'Vocês chegaram ao limite de pedidos de hoje. Amanhã volta a funcionar.':
+    c==='gemini_chave'?'O Google recusou a chave do Gemini. Confira a chave e o faturamento no AI Studio.':
+    c==='gemini_limite'?'O Gemini está ocupado agora. Tente de novo em um minuto.':
+    c==='resposta_invalida'?'Não consegui entender a resposta. Tente de novo com outras palavras.':
+    navigator.onLine?'Não foi possível falar com o Gemini agora. Tente de novo.':'Sem internet agora.'}
+function aShow(t){$('#aout').hidden=false;$('#atext').textContent=t}
+function openAsk(){$('#ask').hidden=false;setTimeout(()=>$('#aq').focus(),60)}
+$('#askbar').addEventListener('click',openAsk);
+$('#aex').addEventListener('click',e=>{const b=e.target.closest('button');if(b){$('#aq').value=b.textContent;$('#aq').focus()}});
+$('#aundo').addEventListener('click',()=>{if(aUndo)aUndo.slice().reverse().forEach(f=>f());aUndo=null;$('#aundo').hidden=true;$('#achg').innerHTML='<li>Alterações desfeitas.</li>'});
+$('#af').addEventListener('submit',async e=>{e.preventDefault();const q=$('#aq').value.trim();if(!q||abusy||!me)return;
+  if(mode==='loading')return aShow('Espere as tarefas carregarem e tente de novo.');
+  abusy=true;$('#asend').disabled=true;$('#achg').innerHTML='';$('#aundo').hidden=true;aShow('Pensando…');
+  try{const r=await chamarIA(buildPrompt(q));const res=applyActions(Array.isArray(r&&r.acoes)?r.acoes:[]);
+    aShow(String((r&&r.resposta)||(res.lines.length?'Pronto.':'Não encontrei nada para fazer.')));
+    $('#achg').innerHTML=res.lines.map(l=>`<li>${esc(l)}</li>`).join('');
+    if(res.undo.length){aUndo=res.undo;$('#aundo').hidden=false;$('#aq').value=''}}
+  catch(err){aShow(iaErro(err))}
+  finally{abusy=false;$('#asend').disabled=false}});
+async function askChat(q){if(thinking)return;thinking=true;forceBottom=true;render();
+  const hist=[...S.mensagens.values()].sort((a,b)=>a.ts-b.ts).slice(-20).map(m=>`${P[m.a]}: ${m.t.slice(0,400)}`).join('\n');
+  try{const r=await chamarIA(buildPrompt(q,hist));const res=applyActions(Array.isArray(r&&r.acoes)?r.acoes:[]);
+    const m={id:uid(),a:'ia',by:me,t:String((r&&r.resposta)||(res.lines.length?'Pronto.':'Não encontrei nada para fazer.')).slice(0,4000),ts:Date.now(),ch:res.lines};
+    if(res.undo.length)undos[m.id]=res.undo;thinking=false;forceBottom=true;put('mensagens',m,{novo:true})}
+  catch(err){thinking=false;render();toast(iaErro(err))}}
 
 /* ---------- foto ---------- */
 function showPhoto(src){const img=$('#foto');if(src){img.src=src;img.hidden=false;$('#nophoto').hidden=true}else{img.hidden=true;$('#nophoto').hidden=false}}

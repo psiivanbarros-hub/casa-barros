@@ -21,7 +21,7 @@ async function config() {
 }
 async function nomes() {
   const { data } = await admin.from("membros").select("pessoa,nome");
-  const n: Record<string, string> = { ivan: "Ivan", joyce: "Joyce", claude: "Claude" };
+  const n: Record<string, string> = { ivan: "Ivan", joyce: "Joyce", claude: "Claude", ia: "Gemini" };
   for (const r of data ?? []) n[r.pessoa] = r.nome;
   return n;
 }
@@ -73,7 +73,7 @@ async function evento(req: Request, body: { tipo?: string; ids?: string[] }) {
     const { data: rows } = await admin.from("mensagens").select("*").in("id", ids);
     let ok = 0;
     for (const r of rows ?? []) {
-      const alvo = r.a === "claude" ? (r.by === "ivan" ? ["joyce"] : r.by === "joyce" ? ["ivan"] : []) : [r.a === "ivan" ? "joyce" : "ivan"];
+      const alvo = (r.a === "claude" || r.a === "ia") ? (r.by === "ivan" ? ["joyce"] : r.by === "joyce" ? ["ivan"] : []) : [r.a === "ivan" ? "joyce" : "ivan"];
       ok += await enviar(alvo, { title: n[r.a] ?? "Mensagem", body: String(r.t).slice(0, 180), url: "./#chat", tag: "msg-" + r.id });
     }
     return json({ ok });
