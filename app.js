@@ -655,9 +655,8 @@ document.addEventListener('scroll',()=>{if(pk)pkPlace(pk.el,pk.inp._pkb)},true);
 enhancePickers();
 
 $('#refresh').addEventListener('click',async()=>{const b=$('#refresh');if(b.classList.contains('spin'))return;b.classList.add('spin');
-  try{const reg=navigator.serviceWorker&&await navigator.serviceWorker.getRegistration();if(reg)await reg.update().catch(()=>{});
-    if(window.caches){const ks=await caches.keys();await Promise.all(ks.map(k=>caches.delete(k)))}}catch(e){}
-  location.replace(location.pathname+'?r='+Date.now()+location.hash)});
+  try{const reg=navigator.serviceWorker&&await navigator.serviceWorker.getRegistration();if(reg){await Promise.race([reg.update(),new Promise(r=>setTimeout(r,4000))]).catch(()=>{});if(reg.waiting||reg.installing){setTimeout(()=>location.reload(),5000);return}}}catch(e){}
+  location.reload()});
 if('serviceWorker' in navigator){const hadSW=!!navigator.serviceWorker.controller;let reloading=false;
   navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(reg=>{const up=()=>reg.update().catch(()=>{});document.addEventListener('visibilitychange',()=>{if(!document.hidden)up()});setInterval(up,30*60e3)}).catch(()=>{});
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadSW&&!reloading){reloading=true;location.reload()}})}
