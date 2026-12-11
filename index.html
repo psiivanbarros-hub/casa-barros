@@ -72,7 +72,7 @@ header .wrap.info{padding-bottom:6px}
 <header>
   <div class="top"><div class="wrap">
     <div class="hrow">
-      <button class="logo" id="logo" type="button" aria-label="Foto da família"><img id="foto" alt="" hidden><span id="nophoto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 11 12 4l9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg></span></button>
+      <button class="logo" id="logo" type="button" aria-label="Menu" aria-haspopup="menu" aria-expanded="false"><img id="foto" alt="" hidden><span id="nophoto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 11 12 4l9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg></span></button>
       <div class="brand"><span>Casa Barros</span><span id="sync" aria-hidden="true">.</span></div>
       <button id="refresh" class="hbtn" aria-label="Atualizar o app" title="Atualizar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v5h-5"/></svg></button>
       <button id="bell" aria-label="Notificações e ajustes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 21h4"/></svg><span id="ncount" hidden></span></button>
@@ -204,10 +204,9 @@ details.old{margin-top:20px}details.old summary{cursor:pointer;color:var(--mut);
 
 <style>
 .tabs{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:5}
-.tabs .wrap{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));padding-inline:max(1.5vw,4px)}
-.tab{font-size:10px!important;letter-spacing:-.3px;white-space:nowrap}
+.tabs .wrap{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));padding-inline:max(2vw,6px)}
+.tab{font-size:11.5px!important;letter-spacing:-.1px;white-space:nowrap}
 [data-v=dev] .chips,[data-v=dev] .askwrap{display:none}
-@media(min-width:420px){.tab{font-size:11.5px!important;letter-spacing:-.1px}}
 .tab{position:relative}
 .badge{position:absolute;top:8px;left:calc(50% + 6px);min-width:18px;height:18px;border-radius:9px;background:var(--acc);color:#fff;font-size:11px;font-weight:700;display:grid;place-items:center;padding:0 5px}
 .tab{min-height:64px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:12px;font-weight:600;color:var(--mut)}
@@ -388,6 +387,17 @@ h2.sec+.list+details.later,.list+details.later{margin-top:26px}
 .devfoot span{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;color:var(--mut)}.devfoot span i{width:10px;height:10px;border-radius:50%;background:var(--pc)}
 .devir{display:grid;gap:6px;font-size:13px;font-weight:600;color:var(--mut);margin:22px 0 6px}
 .devir select{min-height:48px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);padding:0 12px;font-size:15px;color:var(--ink);width:100%}
+.pmenu{position:fixed;z-index:40;top:calc(env(safe-area-inset-top) + 74px);left:max(2.5vw,16px);width:min(280px,calc(100vw - 32px));background:rgba(252,250,247,.96);-webkit-backdrop-filter:blur(20px) saturate(1.5);backdrop-filter:blur(20px) saturate(1.5);border-radius:18px;box-shadow:0 18px 44px #2b253038,0 0 0 1px #2b253012;padding:8px;display:grid;gap:2px;transform-origin:24px 0;animation:pmin .16s ease-out}
+@keyframes pmin{from{opacity:0;transform:scale(.94) translateY(-4px)}}
+.pmhead{padding:8px 12px 10px;display:grid;border-bottom:1px solid var(--line);margin-bottom:4px}.pmhead span{font-weight:800;font-size:16px}.pmhead small{color:var(--mut);font-size:12px;overflow:hidden;text-overflow:ellipsis}
+.pmenu button{display:flex;align-items:center;gap:12px;min-height:46px;padding:0 12px;border-radius:12px;font-size:15px;font-weight:600;color:var(--ink);text-align:left}
+.pmenu button:hover,.pmenu button:focus-visible{background:var(--card)}
+.pmenu button svg{width:20px;height:20px;color:var(--mut);flex:none}.pmenu button span{flex:1}
+.pmenu button em{font-style:normal;font-size:12px;font-weight:700;color:var(--am);background:color-mix(in srgb,var(--am) 14%,#fff);padding:2px 8px;border-radius:99px}
+.pmenu button em:empty{display:none}
+.pmenu hr{border:0;border-top:1px solid var(--line);margin:4px 6px}
+.pmsair,.pmsair svg{color:var(--acc)!important}
+.logo[aria-expanded=true]{box-shadow:0 0 0 4px color-mix(in srgb,var(--acc) 22%,transparent)}
 .lstrip{height:12px;border-radius:6px;background:#efe4d6 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='12'%3E%3Cpath d='M6 0l6 6-6 6-6-6z' fill='%23c63a31'/%3E%3Cpath d='M18 0l6 6-6 6-6-6z' fill='%23c9a45c'/%3E%3Cpath d='M30 0l6 6-6 6-6-6z' fill='%232a8594'/%3E%3Cpath d='M42 0l6 6-6 6-6-6z' fill='%23fcfaf7'/%3E%3C/svg%3E") repeat-x}
 </style>
 <nav class="tabs" aria-label="Seções"><div class="wrap">
@@ -396,7 +406,6 @@ h2.sec+.list+details.later,.list+details.later{margin-top:26px}
   <button class="tab" data-go="agenda"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Agenda</button>
   <button class="tab" data-go="compras"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 8H6"/><circle cx="10" cy="20.5" r="1"/><circle cx="17" cy="20.5" r="1"/></svg>Compras</button>
   <button class="tab" data-go="casa"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H18a1 1 0 0 1 1 1v2"/><path d="M4 7.5V18a2 2 0 0 0 2 2h13a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1H6.5A2.5 2.5 0 0 1 4 7.5z"/><circle cx="16" cy="14.5" r="1.3" fill="currentColor" stroke="none"/></svg>Contas</button>
-  <button class="tab" data-go="dev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.5C10.5 5 8 4.5 4 4.5v14c4 0 6.5.5 8 2 1.5-1.5 4-2 8-2v-14c-4 0-6.5.5-8 2z"/><path d="M12 6.5v14"/></svg>Devocional</button>
   <button class="tab" data-go="chat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-9l-5 4v-4H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/></svg>Conversa<span class="badge" id="badge" hidden></span></button>
 </div></nav>
 <button id="fab" aria-label="Nova tarefa">+</button>
@@ -419,6 +428,15 @@ h2.sec+.list+details.later,.list+details.later{margin-top:26px}
   </form>
 </div>
 
+<div id="pmenu" class="pmenu" role="menu" hidden>
+  <div class="pmhead"><span id="pmname"></span><small id="pmmail"></small></div>
+  <button role="menuitem" data-m="dev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.5C10.5 5 8 4.5 4 4.5v14c4 0 6.5.5 8 2 1.5-1.5 4-2 8-2v-14c-4 0-6.5.5-8 2z"/><path d="M12 6.5v14"/></svg><span>Devocional</span><em id="pmdev"></em></button>
+  <button role="menuitem" data-m="siri"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span>Atalho da Siri</span></button>
+  <button role="menuitem" data-m="notif"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 21h4"/></svg><span>Notificações e ajustes</span></button>
+  <button role="menuitem" data-m="foto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><span>Trocar foto</span></button>
+  <hr>
+  <button role="menuitem" data-m="sair" class="pmsair"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l-4-4 4-4M6 12h10"/></svg><span>Sair</span></button>
+</div>
 <div id="notifs" aria-live="polite"></div>
 <div class="sheet" id="nc" hidden>
   <div class="scrim" data-nclose></div>
@@ -515,6 +533,6 @@ h2.sec+.list+details.later,.list+details.later{margin-top:26px}
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="app.js?v=24"></script>
+<script src="app.js?v=25"></script>
 </body>
 </html>

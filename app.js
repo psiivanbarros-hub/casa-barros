@@ -173,6 +173,16 @@ async function devAct(a){const n=DEV.sel||devHoje();
   if(a==='devlido'){const k=me+'|'+n,had=DEV.lidos.has(k);had?DEV.lidos.delete(k):DEV.lidos.add(k);vDev();
     const q=had?sb.from('dev_lido').delete().eq('pessoa',me).eq('n',n):sb.from('dev_lido').upsert({pessoa:me,n,em:Date.now()});const{error}=await q;if(error){toast('Não foi possível salvar.');loadDev()}else if(!had)toast('Leitura marcada. Bom dia de fé!')}}
 
+/* ---------- menu da foto ---------- */
+function pmOpen(){const n=devHoje(),lido=n&&DEV.lidos.has(me+'|'+n);$('#pmname').textContent=P[me]||'Casa Barros';$('#pmmail').textContent=($('#meinfo').textContent||'').replace(/^Entrou como [^(]*\(|\)$/g,'');
+  $('#pmdev').textContent=n?(lido?'✓ Dia '+n:'Dia '+n):'';$('#pmenu').hidden=false;$('#logo').setAttribute('aria-expanded','true');setTimeout(()=>$('#pmenu button').focus({preventScroll:true}),30)}
+function pmClose(){$('#pmenu').hidden=true;$('#logo').setAttribute('aria-expanded','false')}
+$('#logo').addEventListener('click',e=>{e.stopPropagation();$('#pmenu').hidden?pmOpen():pmClose()});
+$('#pmenu').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(!b)return;e.stopPropagation();pmClose();const m=b.dataset.m;
+  if(m==='dev')go('dev');else if(m==='siri')openSiri(false);else if(m==='notif')openNC();else if(m==='foto')pickPhoto();else if(m==='sair')$('#sair').click()});
+document.addEventListener('click',e=>{if(!$('#pmenu').hidden&&!e.target.closest('#pmenu'))pmClose()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#pmenu').hidden)pmClose()});
+
 /* ---------- compras: seções e de sempre ---------- */
 const SECS=[
  ['Hortifrúti','banana maca maça tomate alface cebola alho batata cenoura limao laranja fruta verdura legume mamao abacate uva morango brocolis couve pepino abobrinha abobora cheiro verde salsa coentro manga melancia melao pera kiwi beterraba chuchu mandioca aipim inhame rucula espinafre pimentao gengibre hortela'],
@@ -536,7 +546,7 @@ async function loadPhoto(){const c=ls.get('casa.foto',null);if(c)showPhoto(c);
   const{data}=await sb.from('fotos').select('data').eq('id','capa').maybeSingle();
   if(data&&data.data){if(data.data!==c){showPhoto(data.data);ls.set('casa.foto',data.data)}}else if(!c)showPhoto(null)}
 function pickPhoto(){$('#fotoin').click()}
-$('#logo').addEventListener('click',pickPhoto);$('#trocafoto').addEventListener('click',()=>{$('#nc').hidden=true;pickPhoto()});
+$('#trocafoto').addEventListener('click',()=>{$('#nc').hidden=true;pickPhoto()});
 $('#fotoin').addEventListener('change',async e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(!f)return;
   try{const bmp=await createImageBitmap(f);const sq=Math.min(bmp.width,bmp.height),sx=(bmp.width-sq)/2,sy=Math.max(0,(bmp.height-sq)*.3);
     const cv=document.createElement('canvas');cv.width=cv.height=360;cv.getContext('2d').drawImage(bmp,sx,sy,sq,sq,0,0,360,360);const url=cv.toDataURL('image/jpeg',.82);showPhoto(url);ls.set('casa.foto',url);
