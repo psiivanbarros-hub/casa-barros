@@ -37,7 +37,8 @@ button{cursor:pointer;background:none;border:0;padding:0}
 <style>
 
 header{position:relative}
-.top{padding-top:env(safe-area-inset-top);background:var(--bg)}
+.top{padding-top:calc(env(safe-area-inset-top) + 12px);background:var(--bg);position:relative;z-index:3}
+@media(min-width:700px){.top{padding-top:calc(env(safe-area-inset-top) + 6px)}}
 .top .wrap{max-width:none;padding:0 max(2.5vw,16px)}
 .hrow{display:flex;align-items:center;gap:10px;height:64px}
 .logo{flex:none;width:46px;height:46px;border-radius:50%;padding:2.5px;background:conic-gradient(from 200deg,var(--acc),#c9a45c,var(--iv),var(--acc));box-shadow:0 6px 16px #c63a3126;display:grid;place-items:center}
@@ -484,6 +485,6 @@ h2.sec+.list+details.later,.list+details.later{margin-top:26px}
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="app.js?v=21"></script>
+<script src="app.js?v=22"></script>
 </body>
 </html>
