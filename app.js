@@ -309,13 +309,17 @@ $('#mia').addEventListener('click',()=>sendMsg(true));
 $('#min').addEventListener('input',grow);
 $('#min').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!matchMedia('(pointer:coarse)').matches){e.preventDefault();sendMsg(false)}});
 
-let fmode='t';
-function openSheet(t,preset){editing=t?t.id:null;fmode=t?(t.k==='e'||(t.k==='te'&&view==='agenda')?'e':'t'):(view==='agenda'?'e':'t');const ev=fmode==='e';
-  $('#stitle').textContent=(t?'Editar ':'Nov'+(ev?'o ':'a '))+(ev?'compromisso':'tarefa');$('#fdel').hidden=!t;$('#fkw').hidden=!ev;$('#fk').checked=!!t&&t.k==='te';$('#ftl').firstChild.textContent=ev?'Compromisso':'O que fazer';
+let fmode='t',fEdit=false;
+function fModo(m){fmode=m;const ev=m==='e';document.querySelectorAll('[data-fk]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.fk===m));
+  $('#stitle').textContent=(fEdit?'Editar ':'Nov'+(ev?'o ':'a '))+(ev?'compromisso':'tarefa');$('#fkw').hidden=!ev;$('#ftl').firstChild.textContent=ev?'Compromisso':'O que fazer';
+  if(!$('#ft').dataset.ph)$('#ft').placeholder=ev?'Ex.: consulta, aula, reunião':'Ex.: pagar a conta de luz';
+  if(ev&&!$('#fd').value)$('#fd').value=view==='agenda'?sel:today()}
+document.querySelector('.fkind').addEventListener('click',e=>{const b=e.target.closest('[data-fk]');if(b)fModo(b.dataset.fk)});
+function openSheet(t,preset){editing=t?t.id:null;fEdit=!!t;$('#ft').dataset.ph='';$('#fdel').hidden=!t;$('#fk').checked=!!t&&t.k==='te';
   $('#ft').value=t?t.t:'';$('#fd').value=t?t.d:(view==='agenda'?sel:view==='hoje'?today():'');$('#fh').value=t?t.h:'';$('#fhf').value=t?t.hf:'';avSet(t?avList(t):AVPAD);
   const p=t?t.p:(who==='todos'?'ambos':who);document.querySelectorAll('[name=fp]').forEach(r=>r.checked=r.value===p);
   $('#fc').value=t?(CATS.includes(t.c)?t.c:''):(preset&&preset.c)||'';$('#fr').value=t?t.r:'';$('#fn').value=t?t.n:'';
-  if(preset&&preset.ph){$('#ft').placeholder=preset.ph;$('#stitle').textContent=preset.title}else $('#ft').placeholder=ev?'Ex.: consulta, aula, reunião':'Ex.: pagar a conta de luz';
+  fModo(t?(t.k==='e'||(t.k==='te'&&view==='agenda')?'e':'t'):(view==='agenda'?'e':'t'));
   $('#sheet').hidden=false;setTimeout(()=>{if(!t)$('#ft').focus()},60)}
 function avSet(l){document.querySelectorAll('#fav [data-av]').forEach(b=>b.setAttribute('aria-pressed',l.includes(+b.dataset.av)));avHint()}
 function avGet(){return[...document.querySelectorAll('#fav [data-av][aria-pressed=true]')].map(b=>+b.dataset.av).sort((a,b)=>b-a)}
@@ -328,7 +332,7 @@ $('#f').addEventListener('submit',e=>{e.preventDefault();pkClose();const title=$
   const h=$('#fh').value,hf=$('#fhf').value;if(hf&&!h)return toast('Escolha a hora de início também.');if(hf&&hf<=h)return toast('O fim precisa ser depois do início.');
   const avs=avGet(),av=avs.length?(avs.join(',')===AVPAD.join(',')?'':avs.join(',')):'-';
   if(fmode==='e'&&!d)return toast('Escolha o dia do compromisso.');
-  const k=fmode==='e'?($('#fk').checked?'te':'e'):(old?old.k:'t');
+  const k=fmode==='e'?($('#fk').checked?'te':'e'):(old&&old.k==='te'?'te':'t');
   const o={id:editing||uid(),t:title,d,h,hf,av,k,p:(document.querySelector('[name=fp]:checked')||{}).value||'ambos',c:$('#fc').value,r,n:$('#fn').value.trim(),done:old?old.done:false,doneAt:old?old.doneAt:0,ct:old?old.ct:Date.now(),by:old?old.by:me};
   put('tarefas',o,{novo:!old});closeSheet();toast(fmode==='e'?(old?'Compromisso atualizado':k==='te'?'Compromisso marcado e colocado nas tarefas':'Compromisso marcado'):(old?'Tarefa atualizada':'Tarefa criada'))});
 $('#fdel').addEventListener('click',()=>{const t=S.tarefas.get(editing);if(!t)return;del('tarefas',t.id);closeSheet();toast('Tarefa excluída',()=>put('tarefas',t))});

@@ -411,6 +411,7 @@ h2.sec+.list+details.later,.list+details.later{margin-top:26px}
 .avchips button{min-height:38px;padding:0 13px;border-radius:99px;border:1.5px solid var(--line);background:#fff;font-size:14px;font-weight:600;color:var(--ink)}
 .avchips button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
 .avset.off .avchips{opacity:.45}#favh{margin-top:6px}
+.fkind{margin-top:-4px}
 .lstrip{height:12px;border-radius:6px;background:#efe4d6 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='12'%3E%3Cpath d='M6 0l6 6-6 6-6-6z' fill='%23c63a31'/%3E%3Cpath d='M18 0l6 6-6 6-6-6z' fill='%23c9a45c'/%3E%3Cpath d='M30 0l6 6-6 6-6-6z' fill='%232a8594'/%3E%3Cpath d='M42 0l6 6-6 6-6-6z' fill='%23fcfaf7'/%3E%3C/svg%3E") repeat-x}
 </style>
 <nav class="tabs" aria-label="Seções"><div class="wrap">
@@ -428,6 +429,7 @@ h2.sec+.list+details.later,.list+details.later{margin-top:26px}
   <div class="scrim" data-close></div>
   <form class="panel" id="f" autocomplete="off">
     <h2 id="stitle">Nova tarefa</h2>
+    <div class="subseg fkind" role="group" aria-label="Tipo"><button type="button" data-fk="t">Tarefa</button><button type="button" data-fk="e">Compromisso</button></div>
     <label id="ftl">O que fazer<input id="ft" required maxlength="140" placeholder="Ex.: pagar a conta de luz"></label>
     <label>Dia<input type="date" id="fd"></label>
     <div class="two"><label>Começa às<input type="time" id="fh"></label><label>Termina às (opcional)<input type="time" id="fhf"></label></div>
@@ -554,6 +556,6 @@ h2.sec+.list+details.later,.list+details.later{margin-top:26px}
 <div id="travou" hidden><p>O app demorou para abrir.</p><button type="button" onclick="location.reload()">Recarregar</button></div>
 <script>setTimeout(function(){var d=document.getElementById('date');if(d&&!d.textContent)document.getElementById('travou').hidden=false},8000)</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="app.js?v=39"></script>
+<script src="app.js?v=40"></script>
 </body>
 </html>
