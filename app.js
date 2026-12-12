@@ -192,12 +192,12 @@ async function devAct(a){const n=DEV.sel||devHoje();
     const q=had?sb.from('dev_lido').delete().eq('pessoa',me).eq('n',n):sb.from('dev_lido').upsert({pessoa:me,n,em:Date.now()});const{error}=await q;if(error){toast('Não foi possível salvar.');loadDev()}else if(!had)toast('Leitura marcada. Bom dia de fé!')}}
 
 /* ---------- menu da foto ---------- */
-function pmOpen(){const n=devHoje(),lido=n&&DEV.lidos.has(me+'|'+n);$('#pmname').textContent=P[me]||'Casa Barros';$('#pmmail').textContent=($('#meinfo').textContent||'').replace(/^Entrou como [^(]*\(|\)$/g,'');
+function pmOpen(){waLoad();const n=devHoje(),lido=n&&DEV.lidos.has(me+'|'+n);$('#pmname').textContent=P[me]||'Casa Barros';$('#pmmail').textContent=($('#meinfo').textContent||'').replace(/^Entrou como [^(]*\(|\)$/g,'');
   $('#pmdev').textContent=n?(lido?'✓ Dia '+n:'Dia '+n):'';$('#pmenu').hidden=false;$('#logo').setAttribute('aria-expanded','true');setTimeout(()=>$('#pmenu button').focus({preventScroll:true}),30)}
 function pmClose(){$('#pmenu').hidden=true;$('#logo').setAttribute('aria-expanded','false')}
 $('#logo').addEventListener('click',e=>{e.stopPropagation();$('#pmenu').hidden?pmOpen():pmClose()});
 $('#pmenu').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(!b)return;e.stopPropagation();pmClose();const m=b.dataset.m;
-  if(m==='ia')openAsk();else if(m==='dev')go('dev');else if(m==='siri')openSiri(false);else if(m==='notif')openNC();else if(m==='foto')pickPhoto();else if(m==='sair')$('#sair').click()});
+  if(m==='ia')openAsk();else if(m==='dev')go('dev');else if(m==='wa')openWa();else if(m==='siri')openSiri(false);else if(m==='notif')openNC();else if(m==='foto')pickPhoto();else if(m==='sair')$('#sair').click()});
 document.addEventListener('click',e=>{if(!$('#pmenu').hidden&&!e.target.closest('#pmenu'))pmClose()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#pmenu').hidden)pmClose()});
 
@@ -342,7 +342,7 @@ $('#cform').addEventListener('submit',e=>{e.preventDefault();const v=$('#cin').v
 $('#prev').addEventListener('click',()=>{const[y,m]=cur.split('-').map(Number);cur=iso(new Date(y,m-2,1)).slice(0,7);vAgenda()});
 $('#next').addEventListener('click',()=>{const[y,m]=cur.split('-').map(Number);cur=iso(new Date(y,m,1)).slice(0,7);vAgenda()});
 $('#fab').addEventListener('click',()=>openSheet(null));
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('#sheet').hidden)closeSheet();for(const s of ['#nc','#ask','#skc','#ssemp','#ssiri'])$(s).hidden=true}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('#sheet').hidden)closeSheet();for(const s of ['#nc','#ask','#skc','#ssemp','#ssiri','#swa'])$(s).hidden=true}});
 
 /* ---------- formulários: conta, Cecília, de sempre ---------- */
 let kEditing=null;
@@ -368,6 +368,22 @@ $('#seform').addEventListener('submit',e=>{e.preventDefault();const v=$('#sein')
 $('#seadd').addEventListener('click',()=>{const ids=[...$('#selist').querySelectorAll('input:checked')].map(i=>i.closest('[data-sid]').dataset.sid);const novos=[];
   ids.forEach((id,i)=>{const x=S.sempre.get(id);if(!x)return;const o={id:uid(),t:x.t,done:false,ct:Date.now()+i,by:me};novos.push(o);put('compras',o,{novo:true})});
   $('#ssemp').hidden=true;if(novos.length)toast(`${novos.length} ${novos.length>1?'itens adicionados':'item adicionado'}`,()=>novos.forEach(o=>del('compras',o.id)))});
+
+
+/* ---------- WhatsApp ---------- */
+let WA={meu:'',bot:''};
+const waFmt=n=>{n=String(n||'').replace(/\D/g,'');const m=n.match(/^55(\d\d)(\d{4,5})(\d{4})$/);return m?`(${m[1]}) ${m[2]}-${m[3]}`:(n?'+'+n:'')};
+function waRender(){const on=!!WA.meu;$('#wast').className='wast'+(on?' on':'');
+  $('#wast').innerHTML=`<i></i><span>${on?'Ligado ao seu WhatsApp '+esc(waFmt(WA.meu)):WA.bot?'Seu WhatsApp ainda não está ligado':'O WhatsApp da casa ainda está sendo configurado'}</span>`;
+  $('#wagen').textContent=on?'Ligar outro número':'Gerar código';$('#wagen').disabled=!WA.bot;$('#wapasso').hidden=on&&$('#wacod').hidden;$('#pmwa').textContent=on?'ligado':''}
+async function waLoad(){try{const{data}=await sb.rpc('wa_info');if(data){WA=data;waRender()}}catch(e){}}
+async function openWa(){$('#swa').hidden=false;$('#wacod').hidden=true;$('#waopen').hidden=true;$('#wagen').hidden=false;waRender();await waLoad()}
+$('#wagen').addEventListener('click',async()=>{$('#wagen').disabled=true;const{data,error}=await sb.rpc('wa_codigo');$('#wagen').disabled=false;
+  if(error||!data)return toast('Não foi possível gerar o código. Tente de novo.');
+  $('#wanum').textContent=data;$('#wacod').hidden=false;$('#wapasso').hidden=false;$('#wagen').hidden=true;
+  const a=$('#waopen');a.href=`https://wa.me/${WA.bot}?text=${encodeURIComponent('vincular '+data)}`;a.hidden=false;
+  clearInterval(waTimer);let n=0;waTimer=setInterval(async()=>{if(++n>40||$('#swa').hidden)return clearInterval(waTimer);const was=WA.meu;await waLoad();if(WA.meu&&WA.meu!==was){clearInterval(waTimer);$('#wacod').hidden=true;$('#waopen').hidden=true;$('#wagen').hidden=false;waRender();toast('WhatsApp ligado!')}},4000)});
+let waTimer=0;
 
 /* ---------- atalho da Siri ---------- */
 const FN_ATALHO=SB_URL+'/functions/v1/atalho?k=';
