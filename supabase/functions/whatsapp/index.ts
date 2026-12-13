@@ -206,6 +206,20 @@ Deno.serve(async (req) => {
     return new Response("proibido", { status: 403 });
   }
   if (req.method !== "POST") return new Response("ok");
+  const diag = req.headers.get("x-diagnostico");
+  if (diag) {
+    const { cron_secret, graph } = await cfg(["cron_secret", "graph"]);
+    if (!cron_secret || diag !== cron_secret) return new Response("proibido", { status: 403 });
+    const b = await req.json().catch(() => ({}));
+    const token = Deno.env.get("WHATSAPP_TOKEN");
+    if (!token) return Response.json({ erro: "sem WHATSAPP_TOKEN" });
+    const r = await fetch(`https://graph.facebook.com/${graph || "v23.0"}/${b.phone_id}/messages`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+      body: JSON.stringify({ messaging_product: "whatsapp", to: b.para, type: "template", template: { name: b.modelo || "hello_world", language: { code: "en_US" } } }),
+    });
+    return Response.json({ status: r.status, resposta: (await r.text()).slice(0, 800) });
+  }
   const raw = await req.text();
   if (!(await assinaturaOk(req, raw))) return new Response("assinatura inválida", { status: 401 });
   let body: Record<string, unknown> = {};
