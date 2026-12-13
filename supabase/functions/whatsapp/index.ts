@@ -162,6 +162,10 @@ async function processar(body: Record<string, unknown>) {
   for (const e of (body.entry as any[]) ?? []) for (const ch of e.changes ?? []) {
     const v = ch.value ?? {};
     const phoneId = v.metadata?.phone_number_id;
+    for (const st of v.statuses ?? []) {
+      const err = st.errors?.[0];
+      await admin.from("config").upsert({ k: "wa_ultimo_status", v: JSON.stringify({ em: new Date().toISOString(), status: st.status, para: st.recipient_id, erro: err ? `${err.code} ${err.title}` : "" }) });
+    }
     for (const msg of v.messages ?? []) {
       const { data: novo } = await admin.from("notificados").upsert({ chave: "wa|" + msg.id }, { onConflict: "chave", ignoreDuplicates: true }).select("chave");
       if (!novo?.length) continue;
