@@ -319,7 +319,7 @@ function openSheet(t,preset){editing=t?t.id:null;fEdit=!!t;$('#ft').dataset.ph='
   $('#ft').value=t?t.t:'';$('#fd').value=t?t.d:(view==='agenda'?sel:view==='hoje'?today():'');$('#fh').value=t?t.h:'';$('#fhf').value=t?t.hf:'';avSet(t?avList(t):AVPAD);
   const p=t?t.p:(who==='todos'?'ambos':who);document.querySelectorAll('[name=fp]').forEach(r=>r.checked=r.value===p);
   $('#fc').value=t?(CATS.includes(t.c)?t.c:''):(preset&&preset.c)||'';$('#fr').value=t?t.r:'';$('#fn').value=t?t.n:'';
-  fModo(t?(t.k==='e'||(t.k==='te'&&view==='agenda')?'e':'t'):(view==='agenda'?'e':'t'));
+  fModo(t?(t.k==='e'||(t.k==='te'&&view==='agenda')?'e':'t'):(preset&&preset.k)||'e');
   $('#sheet').hidden=false;setTimeout(()=>{if(!t)$('#ft').focus()},60)}
 function avSet(l){document.querySelectorAll('#fav [data-av]').forEach(b=>b.setAttribute('aria-pressed',l.includes(+b.dataset.av)));avHint()}
 function avGet(){return[...document.querySelectorAll('#fav [data-av][aria-pressed=true]')].map(b=>+b.dataset.av).sort((a,b)=>b-a)}
