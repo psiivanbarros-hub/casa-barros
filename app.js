@@ -55,20 +55,39 @@ let cacheT;
 function saveCache(){clearTimeout(cacheT);cacheT=setTimeout(()=>{const j={me};for(const col in S)j[col]=[...S[col].values()];ls.set('casa.cache',j)},400)}
 function loadCache(){const j=ls.get('casa.cache',null);if(!j||j.me!==me)return false;for(const col in S){S[col].clear();for(const o of j[col]||[])S[col].set(o.id,clean(col,o.id,o))}return true}
 
-const chains={};
-function queue(k,fn){chains[k]=(chains[k]||Promise.resolve()).then(fn).catch(fail)}
+/* fila offline: toda alteração fica guardada no aparelho até o servidor confirmar */
 const localIds=new Set();
 let shopNew=[],shopNT;
-function put(col,obj,opt){const o=clean(col,obj.id,obj);localIds.add(o.id);S[col].set(o.id,o);render();saveCache();
-  queue(col+'/'+o.id,async()=>{const{error}=await sb.from(col).upsert(toRow(col,o));if(error)throw error;
-    if(opt&&opt.novo){if(col==='compras'){shopNew.push(o.id);clearTimeout(shopNT);shopNT=setTimeout(()=>{avisar('compra',shopNew);shopNew=[]},3000)}else if(col==='tarefas'||col==='mensagens'||col==='contas')avisar(col==='tarefas'?'tarefa':col==='contas'?'conta':'mensagem',[o.id])}})}
-function del(col,id){S[col].delete(id);render();saveCache();
-  queue(col+'/'+id,async()=>{const{error}=await sb.from(col).delete().eq('id',id);if(error)throw error})}
-function fail(e){console.error(e);toast(navigator.onLine?'Não foi possível salvar. Tente de novo.':'Sem internet. A alteração não foi salva.');setTimeout(loadAll,1500)}
+let fila=ls.get('casa.fila',[]),emVoo=null,flushing=false,offAviso=false,flushT=0;
+if(!Array.isArray(fila))fila=[];
+const pendente=(col,id)=>fila.some(x=>x.k===col+'/'+id);
+const semRede=e=>!navigator.onLine||(/fetch|network|load failed|timed? ?out|abort/i.test(String(e&&(e.message||e)))&&!(e&&e.code));
+function filaSave(){ls.set('casa.fila',fila);syncUI()}
+function enfileira(col,id,op,row,novo){const k=col+'/'+id,i=fila.findIndex(x=>x.k===k&&x!==emVoo);
+  if(i>=0){const prev=fila.splice(i,1)[0];if(op==='del'&&prev.novo&&prev.op==='put'){filaSave();return}novo=novo||prev.novo}
+  fila.push({k,col,id,op,row,novo:!!novo});filaSave();flush()}
+function notifyNovo(col,id){if(col==='compras'){shopNew.push(id);clearTimeout(shopNT);shopNT=setTimeout(()=>{avisar('compra',shopNew);shopNew=[]},3000)}
+  else if(col==='tarefas'||col==='mensagens'||col==='contas')avisar(col==='tarefas'?'tarefa':col==='contas'?'conta':'mensagem',[id])}
+async function flush(){if(flushing||!sb||!me||!fila.length){syncUI();return}flushing=true;let caiu=false;
+  try{while(fila.length){const it=emVoo=fila[0];let error=null;
+      try{({error}=it.op==='del'?await sb.from(it.col).delete().eq('id',it.id):await sb.from(it.col).upsert(it.row))}catch(e){error=e}
+      emVoo=null;
+      if(error&&semRede(error)){caiu=true;break}
+      const j=fila.indexOf(it);if(j>=0)fila.splice(j,1);filaSave();
+      if(error){console.error(error);toast('Não foi possível salvar uma alteração.');setTimeout(loadAll,1500);continue}
+      if(it.novo&&it.op==='put')notifyNovo(it.col,it.id)}}
+  finally{emVoo=null;flushing=false}
+  if(caiu){if(!offAviso){offAviso=true;toast('Sem internet. Fica guardado no celular e eu envio quando a conexão voltar.')}clearTimeout(flushT);flushT=setTimeout(flush,30000)}
+  else if(offAviso&&!fila.length){offAviso=false;toast('Conexão de volta. Tudo sincronizado.')}
+  syncUI()}
+function syncUI(){const el=$('#sync');if(!el)return;if(fila.length){el.className='pend';el.title=fila.length+(fila.length>1?' alterações esperando':' alteração esperando')+' a internet'}
+  else if(el.className==='pend'){el.className='ok';el.title=''}}
+function put(col,obj,opt){const o=clean(col,obj.id,obj);localIds.add(o.id);S[col].set(o.id,o);render();saveCache();enfileira(col,o.id,'put',toRow(col,o),opt&&opt.novo)}
+function del(col,id){S[col].delete(id);render();saveCache();enfileira(col,id,'del',null,false)}
 function avisar(tipo,ids){if(!ids.length)return;sb.functions.invoke('push',{body:{tipo,ids}}).catch(()=>{})}
 
 function toast(msg,undo){$('#toastMsg').textContent=msg;undoFn=undo||null;$('#undo').hidden=!undo;$('#toast').classList.add('on');clearTimeout(tt);tt=setTimeout(()=>$('#toast').classList.remove('on'),undo?6500:2800)}
-function setStatus(cls){$('#sync').className=cls||''}
+function setStatus(cls){$('#sync').className=fila.length?'pend':(cls||'');if(fila.length)syncUI()}
 
 const isTask=t=>t.k!=='e',isEvent=t=>t.k!=='t';
 const mine=t=>who==='todos'||t.p===who||t.p==='ambos';
@@ -610,28 +629,31 @@ let channel=null,loadingAll=false;
 async function loadAll(){if(!sb||loadingAll)return;loadingAll=true;
   try{const[t,c,m,k,se]=await Promise.all([sb.from('tarefas').select('*'),sb.from('compras').select('*'),sb.from('mensagens').select('*').order('ts',{ascending:false}).limit(300),sb.from('contas').select('*'),sb.from('sempre').select('*')]);
     const er=[t,c,m,k,se].find(x=>x.error);if(er)throw er.error;loadDev();
-    for(const[col,res]of[['tarefas',t],['compras',c],['mensagens',m],['contas',k],['sempre',se]]){const old=S[col];const nw=new Map();for(const r of res.data)nw.set(r.id,clean(col,r.id,r));
+    for(const[col,res]of[['tarefas',t],['compras',c],['mensagens',m],['contas',k],['sempre',se]]){const old=S[col];const nw=new Map();for(const r of res.data)nw.set(r.id,clean(col,r.id,r));for(const it of fila)if(it.col===col){if(it.op==='del')nw.delete(it.id);else nw.set(it.id,clean(col,it.id,it.row))}
       if(mode!=='loading')for(const id of nw.keys())if(!old.has(id)&&greeted)setTimeout(()=>onAdded(col,id),0);S[col]=nw}
-    mode='db';setStatus('ok');render();saveCache();greet()}
+    mode='db';setStatus('ok');render();saveCache();greet();flush()}
   catch(e){console.error(e);setStatus('warn');if(mode==='loading'){mode='db';render()}}
   finally{loadingAll=false}}
 function subscribe(){if(channel)sb.removeChannel(channel);
-  const h=col=>p=>{if(p.eventType==='DELETE'){if(p.old&&p.old.id)S[col].delete(p.old.id)}else{const o=clean(col,p.new.id,p.new),nw=!S[col].has(o.id);S[col].set(o.id,o);if(p.eventType==='INSERT'&&nw)onAdded(col,o.id)}saveCache();render()};
+  const h=col=>p=>{const rid=(p.new&&p.new.id)||(p.old&&p.old.id);if(rid&&pendente(col,rid))return;if(p.eventType==='DELETE'){if(p.old&&p.old.id)S[col].delete(p.old.id)}else{const o=clean(col,p.new.id,p.new),nw=!S[col].has(o.id);S[col].set(o.id,o);if(p.eventType==='INSERT'&&nw)onAdded(col,o.id)}saveCache();render()};
   channel=sb.channel('casa');for(const col of ['tarefas','compras','mensagens','contas','sempre'])channel.on('postgres_changes',{event:'*',schema:'public',table:col},h(col));
   for(const tb of ['dev_plano','dev_lido'])channel.on('postgres_changes',{event:'*',schema:'public',table:tb},()=>loadDev());
   channel.subscribe(st=>{if(st==='SUBSCRIBED')setStatus('ok');else if(st==='CHANNEL_ERROR'||st==='TIMED_OUT'||st==='CLOSED')setStatus('warn')})}
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&me){loadAll();if(!channel||channel.state!=='joined')subscribe()}});
-addEventListener('online',()=>{if(me){loadAll();subscribe()}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&me){flush();loadAll();if(!channel||channel.state!=='joined')subscribe()}});
+addEventListener('online',()=>{if(me){flush();loadAll();subscribe()}});
 
 function setNames(){document.querySelectorAll('[data-name]').forEach(el=>el.textContent=P[el.dataset.name])}
 async function enter(session){const email=(session.user.email||'').toLowerCase();
-  const{data,error}=await sb.from('membros').select('pessoa,nome,email');
+  let{data,error}=await sb.from('membros').select('pessoa,nome,email');
+  if(error&&semRede(error)){const c=ls.get('casa.eu',null);if(c&&c.email===email&&Array.isArray(c.membros)){data=c.membros;error=null}}
   const eu=(data||[]).find(r=>r.email.toLowerCase()===email);
+  if(error&&semRede(error)){setStatus('warn');return showLogin('Sem internet para entrar agora. Abra de novo quando tiver conexão.')}
   if(error||!eu){await sb.auth.signOut();return showLogin('Este e-mail não tem acesso ao Casa Barros.')}
+  ls.set('casa.eu',{email,membros:data});
   for(const r of data)P[r.pessoa]=r.nome;me=eu.pessoa;setNames();
   $('#login').hidden=true;$('#meinfo').textContent=`Entrou como ${P[me]} (${email})`;
   if(loadCache()){mode='db';render()}
-  loadPhoto();subscribe();loadAll();pushCheck()}
+  loadPhoto();subscribe();loadAll();pushCheck();flush()}
 function showLogin(msg){$('#login').hidden=false;$('#lerr').textContent=msg||'';mode='loading';render()}
 let lmode='entrar';
 function lset(m){lmode=m;$('#lpass2w').hidden=m!=='criar';$('#lgo').textContent=m==='criar'?'Criar senha e entrar':'Entrar';
@@ -647,7 +669,7 @@ $('#lform').addEventListener('submit',async e=>{e.preventDefault();const email=$
   catch(x){err.textContent='Sem conexão. Tente de novo.'}
   finally{$('#lgo').disabled=false}});
 $('#sair').addEventListener('click',async()=>{$('#nc').hidden=true;await pushDisable();if(channel)sb.removeChannel(channel);channel=null;await sb.auth.signOut();
-  for(const k of ['casa.cache','casa.foto','casa.nlog','casa.dev'])try{localStorage.removeItem(k)}catch(e){}for(const c in S)S[c].clear();me='';nlog=[];bellCount();showPhoto(null);lset('entrar');showLogin()});
+  fila=[];for(const k of ['casa.cache','casa.foto','casa.nlog','casa.dev','casa.fila','casa.eu'])try{localStorage.removeItem(k)}catch(e){}for(const c in S)S[c].clear();me='';nlog=[];bellCount();showPhoto(null);lset('entrar');showLogin()});
 
 /* ---------- seletores de data e hora no computador (no iPhone fica o nativo do iOS) ---------- */
 const touchIOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);

@@ -48,7 +48,7 @@ header{position:relative}
 .brand{font-weight:800;font-size:19px;line-height:1;flex:1;letter-spacing:-.3px;color:var(--ink);display:flex;align-items:center;gap:8px}
 #sync{font-size:0;line-height:0}
 #sync::before{content:"";display:block;width:8px;height:8px;border-radius:50%;background:#a59cab}
-#sync.ok::before{background:#3d8a64}#sync.warn::before{background:#e09a2a}
+#sync.ok::before{background:#3d8a64}#sync.warn::before{background:#e09a2a}#sync.pend::before{background:#e09a2a;animation:pendp 1.6s ease-in-out infinite}@keyframes pendp{50%{opacity:.35}}
 #bell{position:relative;width:40px;height:40px;border-radius:50%;background:var(--card);color:var(--ink);display:grid;place-items:center;flex:none}
 #bell svg{width:20px;height:20px}
 .hbtn{width:40px;height:40px;border-radius:50%;background:var(--card);color:var(--ink);display:grid;place-items:center;flex:none}
@@ -581,6 +581,6 @@ h2.sec+.list+details.later,.list+details.later{margin-top:26px}
 <div id="travou" hidden><p>O app demorou para abrir.</p><button type="button" onclick="location.reload()">Recarregar</button></div>
 <script>setTimeout(function(){var d=document.getElementById('date');if(d&&!d.textContent)document.getElementById('travou').hidden=false},8000)</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="app.js?v=44"></script>
+<script src="app.js?v=45"></script>
 </body>
 </html>
