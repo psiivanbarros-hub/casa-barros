@@ -193,6 +193,8 @@ details.old{margin-top:20px}details.old summary{cursor:pointer;color:var(--mut);
 
   <section class="view" id="v-dev" hidden><div id="devbox"></div></section>
 
+  <section class="view" id="v-viagens" hidden><div id="vgbox"></div></section>
+
   <section class="view" id="v-chat" hidden>
     <div id="msgs"></div>
     <div class="comp"><div class="wrap">
@@ -209,7 +211,7 @@ details.old{margin-top:20px}details.old summary{cursor:pointer;color:var(--mut);
 .tabs{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:5}
 .tabs .wrap{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));padding-inline:max(2vw,6px)}
 .tab{font-size:11.5px!important;letter-spacing:-.1px;white-space:nowrap}
-[data-v=dev] .chips,[data-v=dev] .askwrap{display:none}
+[data-v=dev] .chips,[data-v=dev] .askwrap,[data-v=viagens] .chips,[data-v=viagens] .askwrap{display:none}
 .tab{position:relative}
 .badge{position:absolute;top:8px;left:calc(50% + 6px);min-width:18px;height:18px;border-radius:9px;background:var(--acc);color:#fff;font-size:11px;font-weight:700;display:grid;place-items:center;padding:0 5px}
 .tab{min-height:64px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:12px;font-weight:600;color:var(--mut)}
@@ -291,6 +293,40 @@ details.old{margin-top:20px}details.old summary{cursor:pointer;color:var(--mut);
 .subseg button{min-height:42px;border-radius:10px;font-weight:700;color:var(--mut);font-size:15px}
 .subseg button[aria-pressed=true]{background:#fff;color:var(--ink);box-shadow:0 1px 4px #2b25301f}
 .big small{font-size:16px;font-weight:600;color:var(--mut)}
+.vgcard{width:100%;text-align:left;display:grid;gap:3px;padding:16px 18px;margin-top:12px;border-radius:18px;background:var(--card);color:var(--ink)}
+.vgcard b{font-size:22px;font-weight:800;line-height:1.15}
+.vgst{font-size:12px;font-weight:800;color:var(--acc);text-transform:uppercase;letter-spacing:.05em;margin:0}
+.vgnm{font-size:15px;font-weight:600}.vgmeta{font-size:13px;color:var(--mut)}
+details.old .vgcard{opacity:.75}
+.vgtop{display:flex;justify-content:space-between;align-items:center;margin-top:8px}
+.vgback{min-height:44px;font-weight:700;font-size:15px;color:var(--ink);padding-right:12px}
+.vghero .big{margin-top:2px}
+.vnext{display:flex;gap:12px;align-items:center;width:100%;text-align:left;margin-top:14px;padding:12px;border-radius:14px;background:#fff;color:var(--ink)}
+.vnext small{display:block;font-size:12px;font-weight:700;color:var(--acc)}.vnext b{display:block;font-size:15px}.vnext em{display:block;font-style:normal;font-size:13px;color:var(--mut)}
+.vgtabs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;background:var(--card);padding:4px;border-radius:14px;margin-top:16px}
+.vgtabs button{min-height:40px;border-radius:10px;font-weight:700;font-size:14px;color:var(--mut)}
+.vgtabs button[aria-selected=true]{background:#fff;color:var(--ink);box-shadow:0 1px 3px #0000001a}
+.vrow{display:flex;align-items:flex-start;gap:12px;border-bottom:1px solid var(--line);padding:12px 0}
+.vic{flex:none;width:36px;height:36px;border-radius:10px;background:var(--card);display:grid;place-items:center;color:var(--ink)}
+.vic svg{width:19px;height:19px}
+.vrow .chk{margin:4px 4px 0}
+.vb{flex:1;min-width:0}
+.vbt{display:flex;flex-direction:column;gap:2px;text-align:left;width:100%;color:var(--ink)}
+.vlab{font-size:11px;font-weight:800;text-transform:uppercase;color:var(--mut);letter-spacing:.05em}
+.vlk{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.vlk a,.vlk button{font-size:13px;font-weight:700;color:var(--acc);background:color-mix(in srgb,var(--acc) 10%,transparent);padding:6px 11px;border-radius:99px;text-decoration:none;min-height:30px;display:inline-flex;align-items:center}
+.vrow .val{font-size:14px;padding-top:8px;white-space:nowrap}
+.vrow.done .tt{text-decoration:line-through;color:var(--mut);font-weight:500}
+.vdh{justify-content:space-between}.vdh .vadd{margin:0;min-height:32px;font-size:13px}
+.vday+.vday h2.sec{margin-top:18px}
+.vadd{min-height:42px;font-weight:700;font-size:14px;color:var(--acc);margin-top:2px}
+.vcost{list-style:none;margin:14px 0 0;padding:0}
+.vcost li{position:relative;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid var(--line)}
+.vcost li div{display:grid;gap:1px}.vcost b{font-size:15px}.vcost small{color:var(--mut);font-size:12px}.vcost span{font-weight:700;white-space:nowrap}
+.vcost i{position:absolute;left:0;bottom:-1px;height:3px;background:var(--acc);border-radius:2px;opacity:.5}
+.empty.sm{font-size:14px;margin:6px 0}
+.vgmc{margin:14px 0 2px}
+.vnotas{white-space:pre-wrap;font-size:15px;margin:0}
 .addrow{width:100%;margin-top:14px;min-height:50px;border-radius:14px;border:1.5px dashed color-mix(in srgb,var(--acc) 45%,transparent);color:var(--acc);font-weight:700}
 .val{flex:none;font-weight:700;font-size:15px}
 .conta.done .val{color:var(--mut);font-weight:500}
@@ -458,6 +494,7 @@ h2.sec+.list+details.later,.list+details.later{margin-top:26px}
   <div class="pmhead"><span id="pmname"></span><small id="pmmail"></small></div>
   <button role="menuitem" data-m="ia"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2c.4 4.6 2.4 7 7 7.5-4.6.5-6.6 2.9-7 7.5-.4-4.6-2.4-7-7-7.5 4.6-.5 6.6-2.9 7-7.5zM19 15c.2 2 1 3 3 3.2-2 .2-2.8 1.2-3 3.2-.2-2-1-3-3-3.2 2-.2 2.8-1.2 3-3.2z"/></svg><span>Falar com o Claude</span></button>
   <button role="menuitem" data-m="dev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.5C10.5 5 8 4.5 4 4.5v14c4 0 6.5.5 8 2 1.5-1.5 4-2 8-2v-14c-4 0-6.5.5-8 2z"/><path d="M12 6.5v14"/></svg><span>Devocional</span><em id="pmdev"></em></button>
+  <button role="menuitem" data-m="vg"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></svg><span>Viagens</span></button>
   <button role="menuitem" data-m="siri"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span>Atalho da Siri</span></button>
   <button role="menuitem" data-m="notif"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 21h4"/></svg><span>Notificações e ajustes</span></button>
   <button role="menuitem" data-m="foto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><span>Trocar foto</span></button>
@@ -509,6 +546,28 @@ h2.sec+.list+details.later,.list+details.later{margin-top:26px}
     <label>Repetir<select id="kr"></select></label>
     <label>Notas<textarea id="kn" rows="2" maxlength="500" placeholder="Ex.: débito automático, pagar pelo app do banco"></textarea></label>
     <div class="acts"><button type="button" class="ghost danger" id="kdel">Excluir</button><button type="button" class="ghost" data-xclose>Cancelar</button><button class="pri">Salvar</button></div>
+  </form>
+</div>
+
+<div class="sheet" id="svg" hidden>
+  <div class="scrim" data-xclose></div>
+  <form class="panel" id="vgf" autocomplete="off">
+    <h2 id="vgtitle">Nova viagem</h2>
+    <label>Destino<input id="vgdest" required maxlength="80" placeholder="Ex.: João Pessoa"></label>
+    <label>Nome da viagem (opcional)<input id="vgnome" maxlength="80" placeholder="Ex.: Férias de janeiro"></label>
+    <div class="two"><label>Ida<input type="date" id="vgini"></label><label>Volta<input type="date" id="vgfim"></label></div>
+    <div class="two"><label>Pessoas<input id="vgpes" type="number" inputmode="numeric" min="1" max="20" value="2"></label><label>Comida por dia (R$)<input id="vgcom" inputmode="decimal" maxlength="14" placeholder="0,00"></label></div>
+    <p class="nhint" style="margin-top:-6px">Comida por dia é o total do grupo, somando café, almoço, jantar e lanches.</p>
+    <label>Notas<textarea id="vgnot" rows="2" maxlength="2000" placeholder="Ideias, contatos, documentos necessários"></textarea></label>
+    <div class="acts"><button type="button" class="ghost danger" id="vgdel">Excluir</button><button type="button" class="ghost" data-xclose>Cancelar</button><button class="pri">Salvar</button></div>
+  </form>
+</div>
+<div class="sheet" id="svi" hidden>
+  <div class="scrim" data-xclose></div>
+  <form class="panel" id="vif" autocomplete="off">
+    <h2 id="vititle">Novo passeio</h2>
+    <div id="vifields" style="display:grid;gap:14px"></div>
+    <div class="acts"><button type="button" class="ghost danger" id="videl">Excluir</button><button type="button" class="ghost" data-xclose>Cancelar</button><button class="pri">Salvar</button></div>
   </form>
 </div>
 
@@ -572,6 +631,6 @@ h2.sec+.list+details.later,.list+details.later{margin-top:26px}
 <div id="travou" hidden><p>O app demorou para abrir.</p><button type="button" onclick="location.reload()">Recarregar</button></div>
 <script>setTimeout(function(){var d=document.getElementById('date');if(d&&!d.textContent)document.getElementById('travou').hidden=false},8000)</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="app.js?v=49"></script>
+<script src="app.js?v=50"></script>
 </body>
 </html>

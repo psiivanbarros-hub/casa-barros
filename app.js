@@ -25,7 +25,7 @@ const fShort=new Intl.DateTimeFormat('pt-BR',{weekday:'short',day:'numeric',mont
 const fMonth=new Intl.DateTimeFormat('pt-BR',{month:'long',year:'numeric'});
 const ls={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}};
 
-const S={tarefas:new Map(),compras:new Map(),mensagens:new Map(),contas:new Map(),sempre:new Map(),avisos:new Map()};
+const S={tarefas:new Map(),compras:new Map(),mensagens:new Map(),contas:new Map(),sempre:new Map(),avisos:new Map(),viagens:new Map(),viagem_itens:new Map()};
 const undos={};let thinking=false,aUndo=null,abusy=false;
 let sb=null,me='',mode='loading',editing=null,undoFn=null,tt,shownDay=today(),forceBottom=false,pushOn=false;
 let seen=+ls.get('casa.seen',0)||0;
@@ -41,6 +41,9 @@ function clean(col,id,o){
   const P3=v=>['ivan','joyce','ambos'].includes(v)?v:'ambos',D=v=>/^\d{4}-\d\d-\d\d$/.test(v)?v:'';
   if(col==='compras')return{id,t:String(o.t||''),done:!!o.done,ct:+o.ct||0,by};
   if(col==='sempre')return{id,t:String(o.t||''),ct:+o.ct||0};
+  if(col==='viagens')return{id,nome:String(o.nome||'').slice(0,80),destino:String(o.destino||'').slice(0,80),inicio:D(o.inicio),fim:D(o.fim),comida:Math.round((+o.comida||0)*100)/100,pessoas:Math.max(1,Math.min(20,parseInt(o.pessoas)||2)),notas:String(o.notas||'').slice(0,2000),ct:+o.ct||0,by};
+  if(col==='viagem_itens'){const inf={},src=o.info&&typeof o.info==='object'?o.info:{};for(const k of ['de','para','loc','cod','tel','link','n'])if(src[k])inf[k]=String(src[k]).slice(0,600);
+    return{id,v:String(o.v||''),tipo:['voo','hosp','transfer','passeio','gasto','mala'].includes(o.tipo)?o.tipo:'passeio',t:String(o.t||'').slice(0,140),d:D(o.d),h:/^\d\d:\d\d$/.test(o.h)?o.h:'',d2:D(o.d2),h2:/^\d\d:\d\d$/.test(o.h2)?o.h2:'',valor:Math.round((+o.valor||0)*100)/100,local:String(o.local||'').slice(0,200),info:inf,feito:!!o.feito,ct:+o.ct||0,by}}
   if(col==='avisos')return{id,t:String(o.t||'').slice(0,140),ate:D(o.ate),ct:+o.ct||0,by};
   if(col==='contas')return{id,t:String(o.t||''),valor:Math.round((+o.valor||0)*100)/100,venc:D(o.venc),r:['m','a'].includes(o.r)?o.r:'',p:P3(o.p),n:String(o.n||''),pago:!!o.pago,pagoEm:+(o.pagoEm??o.pago_em)||0,ct:+o.ct||0,by};
   if(col==='mensagens')return{id,a:['ivan','joyce','claude','ia'].includes(o.a)?o.a:'ivan',by,t:String(o.t||'').slice(0,4000),ts:+o.ts||0,ch:Array.isArray(o.ch)?o.ch.slice(0,40).map(String):[]};
@@ -50,6 +53,8 @@ const toRow=(col,o)=>col==='tarefas'?{id:o.id,t:o.t,d:o.d,h:o.h,hf:o.hf,av:o.av,
   :col==='compras'?{id:o.id,t:o.t,done:o.done,ct:o.ct,by:o.by}
   :col==='sempre'?{id:o.id,t:o.t,ct:o.ct}
   :col==='avisos'?{id:o.id,t:o.t,ate:o.ate,ct:o.ct,by:o.by}
+  :col==='viagens'?{id:o.id,nome:o.nome,destino:o.destino,inicio:o.inicio,fim:o.fim,comida:o.comida,pessoas:o.pessoas,notas:o.notas,ct:o.ct,by:o.by,updated_at:new Date().toISOString()}
+  :col==='viagem_itens'?{id:o.id,v:o.v,tipo:o.tipo,t:o.t,d:o.d,h:o.h,d2:o.d2,h2:o.h2,valor:o.valor,local:o.local,info:o.info,feito:o.feito,ct:o.ct,by:o.by,updated_at:new Date().toISOString()}
   :col==='contas'?{id:o.id,t:o.t,valor:o.valor,venc:o.venc,r:o.r,p:o.p,n:o.n,pago:o.pago,pago_em:o.pagoEm,ct:o.ct,by:o.by,updated_at:new Date().toISOString()}
   :{id:o.id,a:o.a,by:o.by,t:o.t,ts:o.ts,ch:o.ch};
 
@@ -228,7 +233,7 @@ function pmOpen(){const n=devHoje(),lido=n&&DEV.lidos.has(me+'|'+n);$('#pmname')
 function pmClose(){$('#pmenu').hidden=true;$('#logo').setAttribute('aria-expanded','false')}
 $('#logo').addEventListener('click',e=>{e.stopPropagation();$('#pmenu').hidden?pmOpen():pmClose()});
 $('#pmenu').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(!b)return;e.stopPropagation();pmClose();const m=b.dataset.m;
-  if(m==='ia')openAsk();else if(m==='dev')go('dev');else if(m==='siri')openSiri(false);else if(m==='notif')openNC();else if(m==='foto')pickPhoto();else if(m==='sair')$('#sair').click()});
+  if(m==='ia')openAsk();else if(m==='dev')go('dev');else if(m==='vg')go('viagens');else if(m==='siri')openSiri(false);else if(m==='notif')openNC();else if(m==='foto')pickPhoto();else if(m==='sair')$('#sair').click()});
 document.addEventListener('click',e=>{if(!$('#pmenu').hidden&&!e.target.closest('#pmenu'))pmClose()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#pmenu').hidden)pmClose()});
 
@@ -294,6 +299,151 @@ function vContas(){const td=today(),mes=td.slice(0,7),all=[...S.contas.values()]
 function vCasa(){if(mode==='loading')return void($('#casa').innerHTML=loading());
   const op=$('#casa details[open]');$('#casa').innerHTML=vContas();if(op&&$('#casa details'))$('#casa details').open=true}
 
+/* ---------- viagens ---------- */
+const VG={sel:ls.get('casa.vgsel',''),aba:ls.get('casa.vgaba','roteiro')};
+const VSVG=p=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
+const VICON={voo:VSVG('<path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/>'),
+  hosp:VSVG('<path d="M3 19V6M3 15h18v4M21 15v-3a3 3 0 0 0-3-3h-8v6"/><circle cx="6.5" cy="11.5" r="1.5"/>'),
+  transfer:VSVG('<rect x="2" y="6" width="14" height="10" rx="2"/><path d="M16 9h3l3 3.5V16h-6"/><circle cx="6.5" cy="17.5" r="1.7"/><circle cx="17.5" cy="17.5" r="1.7"/>'),
+  passeio:VSVG('<path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>'),
+  gasto:VSVG('<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h3"/>')};
+const VNOVO={voo:'Passagem',hosp:'Hospedagem',transfer:'Transfer',passeio:'Passeio',gasto:'Outro gasto'};
+const VINFO=['de','para','loc','cod','tel','link','n'];
+const VF={
+  passeio:[['t','Passeio','text','Ex.: Praia de Tambaba, centro histórico',1],['d','Dia','date','',0,1],['h','Horário','time','',0,1],['local','Local ou endereço','text','Para abrir no mapa'],['valor','Custo previsto (R$)','money'],['n','Notas','area','Ingressos, o que levar, reserva']],
+  voo:[['t','Companhia e número','text','Ex.: GOL 1234',1],['de','Saída de','text','Ex.: Rio (GIG)',0,1],['para','Chegada em','text','Ex.: João Pessoa (JPA)',0,1],['d','Data','date'],['h','Sai às','time','',0,1],['h2','Chega às','time','',0,1],['loc','Localizador','text','Código da reserva'],['valor','Valor total (R$)','money'],['n','Notas','area','Bagagem, assentos, terminal']],
+  hosp:[['t','Nome','text','Ex.: hotel, pousada, apartamento',1],['local','Endereço','text','Para abrir no mapa'],['d','Check-in','date','',0,1],['h','Hora do check-in','time','',0,1],['d2','Check-out','date','',0,1],['h2','Hora do check-out','time','',0,1],['cod','Código da reserva','text'],['tel','Telefone','tel','',0,1],['link','Link da reserva','url','https://',0,1],['valor','Valor total (R$)','money'],['n','Notas','area','Café incluso, estacionamento, senha do wi-fi']],
+  transfer:[['t','Empresa ou motorista','text','Ex.: transfer do hotel, aluguel de carro',1],['de','De','text','Ex.: aeroporto',0,1],['para','Para','text','Ex.: hotel',0,1],['d','Data','date','',0,1],['h','Horário','time','',0,1],['tel','Contato','tel','Telefone ou WhatsApp'],['valor','Valor (R$)','money'],['n','Notas','area']],
+  gasto:[['t','Gasto','text','Ex.: seguro viagem, lembrancinhas',1],['valor','Valor (R$)','money'],['n','Notas','area']]};
+const MALA_SUG=['Documentos','Cartões e dinheiro','Carregadores','Remédios','Protetor solar','Roupa de banho','Óculos de sol','Necessaire','Pijama','Chinelo'];
+const vItens=id=>[...S.viagem_itens.values()].filter(x=>x.v===id);
+const vsort=(a,b)=>(a.d||'9999').localeCompare(b.d||'9999')||(a.h||'99').localeCompare(b.h||'99')||a.ct-b.ct;
+function vDias(v){if(!v.inicio||!v.fim||v.fim<v.inicio)return v.inicio&&!v.fim?[v.inicio]:[];const l=[];let d=v.inicio;while(d<=v.fim&&l.length<60){l.push(d);d=addDays(d,1)}return l}
+const ndias=(a,b)=>Math.round((parse(b)-parse(a))/864e5);
+function vStatus(v){const td=today();if(!v.inicio)return'Datas a definir';if(td<v.inicio){const n=ndias(td,v.inicio);return n===1?'Amanhã':`Faltam ${n} dias`}
+  if(!v.fim||td<=v.fim)return`Acontecendo · dia ${ndias(v.inicio,td)+1}`;return'Terminou'}
+const fDM=new Intl.DateTimeFormat('pt-BR',{day:'numeric',month:'short'});
+const vdm=d=>d?fDM.format(parse(d)).replace(/\./g,''):'';
+const vwd=d=>d?cap(fShort.format(parse(d)).replace(/\./g,'')):'';
+function vPeriodo(v){if(!v.inicio)return'Datas a definir';const n=vDias(v).length,f=v.fim&&v.fim!==v.inicio?v.fim:'';const a=f&&f.slice(0,7)===v.inicio.slice(0,7)?String(+v.inicio.slice(8)):vdm(v.inicio);return`${a}${f?' a '+vdm(f):''}${n?` · ${n} ${n>1?'dias':'dia'}`:''}`}
+function vCustos(v){const it=vItens(v.id),s=t=>it.filter(x=>x.tipo===t).reduce((a,x)=>a+x.valor,0),dias=vDias(v).length;
+  const c={comida:v.comida*dias,hosp:s('hosp'),voo:s('voo'),transfer:s('transfer'),passeio:s('passeio'),gasto:s('gasto')};
+  c.total=Object.values(c).reduce((a,b)=>a+b,0);c.dias=dias;return c}
+const vquando=(d,h)=>[d?vwd(d):'',h].filter(Boolean).join(' · ');
+function vlinks(x){const l=[],i=x.info;
+  if(x.local)l.push(`<a href="https://maps.apple.com/?q=${encodeURIComponent(x.local)}" target="_blank" rel="noopener">Mapa</a>`);
+  const tel=String(i.tel||'').replace(/\D/g,'');if(tel.length>=8){l.push(`<a href="tel:${tel}">Ligar</a>`);if(tel.length>=10)l.push(`<a href="https://wa.me/${tel.length<=11?'55'+tel:tel}" target="_blank" rel="noopener">WhatsApp</a>`)}
+  if(/^https?:\/\//i.test(i.link||''))l.push(`<a href="${esc(i.link)}" target="_blank" rel="noopener">Reserva</a>`);
+  const code=i.loc||i.cod;if(code)l.push(`<button type="button" data-vg="copy" data-txt="${esc(code)}">Copiar ${i.loc?'localizador':'código'}</button>`);
+  return l.length?`<div class="vlk">${l.join('')}</div>`:''}
+function vrow(x,lab,saida,noDia){const i=x.info,sub=[];let tt=x.t;
+  if(x.tipo==='voo'){const r=[i.de,i.para].filter(Boolean).join(' → ');if(r)sub.push(r);const q=vquando(x.d,x.h);if(q)sub.push(q+(x.h2?' → '+x.h2:''));if(i.loc)sub.push('Localizador '+i.loc)}
+  else if(x.tipo==='hosp'){if(lab){sub.push(lab+(saida?(x.h2?' às '+x.h2:''):(x.h?' às '+x.h:'')))}else{if(x.d)sub.push('Entrada '+vquando(x.d,x.h));if(x.d2)sub.push('Saída '+vquando(x.d2,x.h2));if(x.d&&x.d2&&x.d2>x.d){const n=ndias(x.d,x.d2);sub.push(n+(n>1?' noites':' noite'))}}if(i.cod&&!lab)sub.push('Reserva '+i.cod)}
+  else if(x.tipo==='transfer'){const r=[i.de,i.para].filter(Boolean).join(' → ');if(r)sub.push(r);if(!lab){const q=vquando(x.d,x.h);if(q)sub.push(q)}else if(x.h)sub.unshift(x.h)}
+  else if(x.tipo==='passeio'){if(x.h)sub.push(x.h);if(x.local)sub.push(x.local);if(!noDia&&x.d)sub.unshift(vwd(x.d))}
+  if(i.n)sub.push(i.n.length>60?i.n.slice(0,60)+'…':i.n);
+  const chk=x.tipo==='passeio'?`<button class="chk" data-vg="feito" aria-label="${x.feito?'Desmarcar':'Marcar como feito'}: ${esc(tt)}"></button>`:`<span class="vic">${VICON[x.tipo]||''}</span>`;
+  return`<li class="vrow p-ambos ${x.feito&&x.tipo==='passeio'?'done':''}" data-iid="${esc(x.id)}">${chk}<div class="vb"><button class="vbt" data-vg="edit">${lab&&x.tipo!=='passeio'?`<span class="vlab">${esc(VNOVO[x.tipo])}</span>`:''}<span class="tt">${esc(tt)}</span>${sub.length?`<span class="meta">${sub.map(esc).join(' · ')}</span>`:''}</button>${vlinks(x)}</div>${x.valor&&!lab?`<span class="val">${money(x.valor)}</span>`:x.valor&&x.tipo==='passeio'?`<span class="val">${money(x.valor)}</span>`:''}</li>`}
+function vgLista(){const td=today(),all=[...S.viagens.values()].sort((a,b)=>(a.inicio||'9999').localeCompare(b.inicio||'9999')||a.ct-b.ct);
+  const prox=all.filter(v=>!v.fim||v.fim>=td),pass=all.filter(v=>v.fim&&v.fim<td).reverse();
+  const card=v=>{const c=vCustos(v);return`<button class="vgcard" data-vg="open" data-vid="${esc(v.id)}"><span class="vgst">${esc(vStatus(v))}</span><b>${esc(v.destino||v.nome||'Viagem')}</b>${v.nome&&v.destino?`<span class="vgnm">${esc(v.nome)}</span>`:''}<span class="vgmeta">${esc(vPeriodo(v))}${c.total?' · '+money(c.total)+' previstos':''}</span></button>`};
+  let h=`<div class="hero"><p class="sub" style="margin:0 0 2px">Viagens</p><p class="big">${prox.length?prox.length+(prox.length>1?' planejadas':' planejada'):'Para onde vamos?'}</p><p class="sub">Roteiro, reservas, gastos e mala, tudo num lugar só.</p></div>`;
+  h+=prox.map(card).join('')+`<button class="addrow" data-vg="nova">+ Nova viagem</button>`;
+  if(!all.length)h+='<p class="empty">Crie a primeira viagem com destino e datas. Depois é só ir colocando passagens, hospedagem, transfers e passeios.</p>';
+  if(pass.length)h+=`<details class="old"><summary>Viagens passadas (${pass.length})</summary>${pass.map(card).join('')}</details>`;
+  return h}
+function vProximo(v,it){const td=today(),ag=new Date(),hm=`${pad(ag.getHours())}:${pad(ag.getMinutes())}`,ev=[];
+  for(const x of it){if(['voo','transfer','passeio','hosp'].includes(x.tipo)&&x.d)ev.push({x,d:x.d,h:x.h||'',lab:x.tipo==='hosp'?'Check-in':''});if(x.tipo==='hosp'&&x.d2)ev.push({x,d:x.d2,h:x.h2||'',lab:'Check-out'})}
+  const f=ev.filter(e=>e.d>td||(e.d===td&&(!e.h||e.h>=hm))&&!(e.x.tipo==='passeio'&&e.x.feito)).sort((a,b)=>a.d.localeCompare(b.d)||(a.h||'99').localeCompare(b.h||'99'))[0];
+  if(!f)return'';return`<button class="vnext" data-vg="edit" data-iid="${esc(f.x.id)}"><span class="vic">${VICON[f.x.tipo]}</span><span><small>Próximo${f.lab?' · '+f.lab:''}</small><b>${esc(f.x.t)}</b><em>${esc(vquando(f.d,f.h))}</em></span></button>`}
+function vgRoteiro(v,it){const dias=vDias(v),td=today(),ev=it.filter(x=>['voo','hosp','transfer','passeio'].includes(x.tipo));let h='';
+  const doDia=d=>{const l=[];for(const x of ev){if(x.d===d)l.push({x,h:x.h||'',lab:x.tipo==='hosp'?'Check-in':x.tipo==='passeio'?'':'1'});if(x.tipo==='hosp'&&x.d2===d)l.push({x,h:x.h2||'',lab:'Check-out',s:1})}
+    return l.sort((a,b)=>(a.h||'99').localeCompare(b.h||'99')||a.x.ct-b.x.ct)};
+  if(!dias.length)h+='<p class="empty">Coloque as datas da viagem para montar o roteiro dia a dia.</p>';
+  const lab=o=>o.lab==='1'?VNOVO[o.x.tipo]:o.lab;
+  dias.forEach((d,i)=>{const l=doDia(d);h+=`<section class="vday ${d===td?'td':''}"><h2 class="sec vdh ${d===td?'today':''}"><span>Dia ${i+1} · ${esc(vwd(d))}${d===td?' · hoje':''}</span><button class="vadd" data-vg="add" data-tipo="passeio" data-d="${d}" aria-label="Adicionar passeio no dia ${i+1}">+ Passeio</button></h2>${l.length?`<ul class="list">${l.map(o=>vrow(o.x,lab(o),o.s,1)).join('')}</ul>`:''}</section>`});
+  const sem=ev.filter(x=>x.tipo==='passeio'&&(!x.d||(dias.length&&!dias.includes(x.d)))).sort(vsort);
+  h+=`<h2 class="sec">Ideias sem dia <span>${sem.length||''}</span></h2>`+(sem.length?`<ul class="list">${sem.map(x=>vrow(x)).join('')}</ul>`:'<p class="empty sm">Guarde aqui passeios e restaurantes que ainda não têm dia.</p>')+`<button class="vadd" data-vg="add" data-tipo="passeio" data-d="">+ Ideia de passeio</button>`;
+  return h}
+function vgReservas(v,it){const sec=(tipo,tit,vazio)=>{const l=it.filter(x=>x.tipo===tipo).sort(vsort);
+    return`<h2 class="sec">${tit} <span>${l.length||''}</span></h2>${l.length?`<ul class="list">${l.map(x=>vrow(x)).join('')}</ul>`:`<p class="empty sm">${vazio}</p>`}<button class="vadd" data-vg="add" data-tipo="${tipo}">+ ${VNOVO[tipo]}</button>`};
+  return sec('voo','Passagens','Voos, ônibus ou trem, com horários e localizador.')+sec('hosp','Hospedagem','Hotel, pousada ou apartamento, com endereço, check-in e check-out.')+sec('transfer','Transfers e transporte','Aeroporto e hotel, motorista, aluguel de carro.')}
+function vgGastos(v,it,c){const rows=[['Comida',c.comida,v.comida?`${money(v.comida)} por dia × ${c.dias} ${c.dias===1?'dia':'dias'}`:'Defina quanto vão gastar por dia'],['Hospedagem',c.hosp],['Passagens',c.voo],['Transfers',c.transfer],['Passeios',c.passeio],['Outros',c.gasto]];
+  const mx=Math.max(1,...rows.map(r=>r[1]));
+  let h=`<div class="hero"><p class="sub" style="margin:0 0 2px">Previsão total</p><p class="big">${money(c.total)}</p><p class="sub">${[v.pessoas>1&&c.total?money(c.total/v.pessoas)+' por pessoa':'',c.dias&&c.total?money(c.total/c.dias)+' por dia':''].filter(Boolean).join(' · ')||'Coloque os valores das reservas e passeios para ver a soma.'}</p></div>`;
+  h+=`<ul class="vcost">${rows.map(([l,val,s])=>`<li><div><b>${l}</b>${s?`<small>${esc(s)}</small>`:''}</div><span>${money(val)}</span><i style="width:${Math.round(val/mx*100)}%"></i></li>`).join('')}</ul>`;
+  h+=`<button class="addrow" data-vg="comida">${v.comida?'Mudar o valor da comida por dia':'Definir comida por dia'}</button>`;
+  const g=it.filter(x=>x.tipo==='gasto').sort((a,b)=>a.ct-b.ct);
+  h+=`<h2 class="sec">Outros gastos <span>${g.length||''}</span></h2>`+(g.length?`<ul class="list">${g.map(x=>vrow(x)).join('')}</ul>`:'<p class="empty sm">Seguro viagem, aluguel de carro, lembrancinhas.</p>')+`<button class="vadd" data-vg="add" data-tipo="gasto">+ Outro gasto</button>`;
+  return h}
+function vgMala(v,it){const l=it.filter(x=>x.tipo==='mala').sort((a,b)=>a.feito-b.feito||a.ct-b.ct),ok=l.filter(x=>x.feito).length;
+  let h=`<form class="add" data-vgform="mala"><input name="t" placeholder="Adicionar item, ex.: protetor solar" maxlength="80" autocomplete="off" aria-label="Novo item da mala"><button>Adicionar</button></form>`;
+  if(l.length)h+=`<p class="sub vgmc">${ok} de ${l.length} ${l.length>1?'itens':'item'} na mala</p><ul class="list">${l.map(x=>`<li class="item p-shop ${x.feito?'done':''}" data-iid="${esc(x.id)}"><button class="chk" data-vg="feito" aria-label="${x.feito?'Tirar da mala':'Colocar na mala'}: ${esc(x.t)}"></button><span class="body"><span class="tt">${esc(x.t)}</span></span><button class="x" data-vg="mdel" aria-label="Remover ${esc(x.t)}">×</button></li>`).join('')}</ul>`;
+  else h+='<p class="empty">A lista começa vazia. Adicione itens ou use as sugestões.</p>';
+  h+=`<button class="vadd" data-vg="sugestao">+ Adicionar sugestões básicas</button>`;
+  if(ok)h+=`<button class="vadd" data-vg="mreset">Desmarcar tudo para a volta</button>`;
+  return h}
+function vgDetalhe(v){const it=vItens(v.id),c=vCustos(v);
+  let h=`<div class="vgtop"><button class="vgback" data-vg="back">‹ Viagens</button><button class="link" data-vg="editv">Editar viagem</button></div>
+  <div class="hero vghero"><p class="vgst">${esc(vStatus(v))}</p><p class="big">${esc(v.destino||v.nome||'Viagem')}</p>${v.nome&&v.destino?`<p class="sub">${esc(v.nome)}</p>`:''}${v.inicio||c.total?`<p class="sub">${v.inicio?esc(vPeriodo(v)):''}${v.inicio&&c.total?' · ':''}${c.total?money(c.total)+' previstos':''}</p>`:''}${vProximo(v,it)}</div>
+  <div class="vgtabs" role="tablist">${[['roteiro','Roteiro'],['reservas','Reservas'],['gastos','Gastos'],['mala','Mala']].map(([k,l])=>`<button role="tab" aria-selected="${VG.aba===k}" data-vg="aba" data-aba="${k}">${l}</button>`).join('')}</div><div class="vgbody">`;
+  h+=({roteiro:vgRoteiro,reservas:vgReservas,gastos:vgGastos,mala:vgMala}[VG.aba]||vgRoteiro)(v,it,c);
+  if(v.notas&&VG.aba==='roteiro')h+=`<h2 class="sec">Notas</h2><p class="vnotas">${esc(v.notas)}</p>`;
+  return h+'</div>'}
+function vViagens(){const box=$('#vgbox');if(mode==='loading')return void(box.innerHTML=loading());
+  let v=VG.sel&&S.viagens.get(VG.sel);if(VG.sel&&!v&&mode==='db'){VG.sel='';ls.set('casa.vgsel','')}
+  const op=box.querySelector('details[open]');box.innerHTML=v?vgDetalhe(v):vgLista();if(op&&box.querySelector('details'))box.querySelector('details').open=true}
+/* formulário da viagem */
+let vgEditing=null;
+function openViagem(v,foco){vgEditing=v?v.id:null;$('#vgtitle').textContent=v?'Editar viagem':'Nova viagem';$('#vgdel').hidden=!v;
+  $('#vgdest').value=v?v.destino:'';$('#vgnome').value=v?v.nome:'';$('#vgini').value=v?v.inicio:'';$('#vgfim').value=v?v.fim:'';
+  $('#vgpes').value=v?v.pessoas:2;$('#vgcom').value=v&&v.comida?String(v.comida.toFixed(2)).replace('.',','):'';$('#vgnot').value=v?v.notas:'';
+  $('#svg').hidden=false;setTimeout(()=>{const el=foco==='comida'?$('#vgcom'):!v?$('#vgdest'):null;if(el)el.focus()},60)}
+$('#vgf').addEventListener('submit',e=>{e.preventDefault();const destino=$('#vgdest').value.trim();if(!destino)return;const old=vgEditing&&S.viagens.get(vgEditing);
+  let ini=$('#vgini').value,fim=$('#vgfim').value;if(ini&&fim&&fim<ini)[ini,fim]=[fim,ini];
+  const o={id:vgEditing||uid(),destino,nome:$('#vgnome').value.trim(),inicio:ini,fim:fim||ini,pessoas:Math.max(1,Math.min(20,parseInt($('#vgpes').value)||2)),comida:parseValor($('#vgcom').value),notas:$('#vgnot').value.trim(),ct:old?old.ct:Date.now(),by:old?old.by:me};
+  put('viagens',o,{novo:!old});$('#svg').hidden=true;if(!old){VG.sel=o.id;VG.aba='roteiro';ls.set('casa.vgsel',o.id)}render();toast(old?'Viagem atualizada':'Viagem criada')});
+$('#vgdel').addEventListener('click',()=>{const v=S.viagens.get(vgEditing);if(!v)return;const it=vItens(v.id);
+  it.forEach(x=>del('viagem_itens',x.id));del('viagens',v.id);$('#svg').hidden=true;VG.sel='';ls.set('casa.vgsel','');render();
+  toast('Viagem excluída',()=>{put('viagens',v);it.forEach(x=>put('viagem_itens',x));VG.sel=v.id;render()})});
+/* formulário de item (passagem, hospedagem, transfer, passeio, gasto) */
+let viEditing=null,viTipo='passeio';
+function openItem(tipo,x,dia){viTipo=x?x.tipo:tipo;viEditing=x?x.id:null;const f=VF[viTipo];if(!f)return;
+  const fem=viTipo==='voo'||viTipo==='hosp';$('#vititle').textContent=(x?'Editar ':fem?'Nova ':'Novo ')+VNOVO[viTipo].toLowerCase();
+  const val=k=>{if(!x)return k==='d'&&dia!==undefined?dia:'';if(VINFO.includes(k))return x.info[k]||'';if(k==='valor')return x.valor?String(x.valor.toFixed(2)).replace('.',','):'';return x[k]||''};
+  let h='',half=[];const fld=([k,l,t,ph,req])=>{const v=esc(val(k)),p=ph?` placeholder="${esc(ph)}"`:'';
+    if(t==='area')return`<label>${l}<textarea name="${k}" rows="2" maxlength="600"${p}>${v}</textarea></label>`;
+    if(t==='money')return`<label>${l}<input name="${k}" inputmode="decimal" maxlength="14" placeholder="0,00" value="${v}"></label>`;
+    return`<label>${l}<input name="${k}" type="${t==='url'?'url':t==='tel'?'tel':t}"${req?' required':''} maxlength="${t==='url'?300:120}"${p} value="${v}"></label>`};
+  for(const s of f){if(s[5]){half.push(fld(s));if(half.length===2){h+=`<div class="two">${half.join('')}</div>`;half=[]}}else{if(half.length){h+=half.join('');half=[]}h+=fld(s)}}
+  if(half.length)h+=half.join('');
+  $('#vifields').innerHTML=h;$('#videl').hidden=!x;enhancePickers($('#svi'));$('#svi').hidden=false;setTimeout(()=>{if(!x)$('#vifields input').focus()},60)}
+$('#vif').addEventListener('submit',e=>{e.preventDefault();const fm=new FormData($('#vif')),g=k=>String(fm.get(k)??'').trim();const t=g('t');if(!t)return;
+  const old=viEditing&&S.viagem_itens.get(viEditing),info={...(old?old.info:{})};for(const k of VINFO)if(fm.has(k))info[k]=g(k);
+  let d=g('d'),d2=g('d2');if(viTipo==='hosp'&&d&&d2&&d2<d)[d,d2]=[d2,d];
+  const o={id:viEditing||uid(),v:old?old.v:VG.sel,tipo:viTipo,t,d,h:g('h'),d2,h2:g('h2'),valor:parseValor(g('valor')),local:g('local'),info,feito:old?old.feito:false,ct:old?old.ct:Date.now(),by:old?old.by:me};
+  if(!o.v)return;put('viagem_itens',o,{novo:!old});$('#svi').hidden=true;render();toast(old?'Atualizado':VNOVO[viTipo]+(viTipo==='voo'||viTipo==='hosp'?' salva':' salvo'))});
+$('#videl').addEventListener('click',()=>{const x=S.viagem_itens.get(viEditing);if(!x)return;del('viagem_itens',x.id);$('#svi').hidden=true;render();toast('Removido',()=>put('viagem_itens',x))});
+/* cliques e formulários da tela */
+$('#vgbox').addEventListener('submit',e=>{const f=e.target.closest('[data-vgform]');if(!f)return;e.preventDefault();const inp=f.querySelector('input'),t=inp.value.trim();if(!t||!VG.sel)return;
+  put('viagem_itens',{id:uid(),v:VG.sel,tipo:'mala',t,d:'',h:'',d2:'',h2:'',valor:0,local:'',info:{},feito:false,ct:Date.now(),by:me});render();setTimeout(()=>{const i=$('#vgbox [data-vgform] input');if(i)i.focus()},30)});
+$('#vgbox').addEventListener('click',async e=>{const el=e.target.closest('[data-vg]');if(!el)return;const a=el.dataset.vg,li=el.closest('[data-iid]'),iid=el.dataset.iid||(li&&li.dataset.iid),x=iid&&S.viagem_itens.get(iid),v=S.viagens.get(VG.sel);
+  if(a==='open'){VG.sel=el.dataset.vid;ls.set('casa.vgsel',VG.sel);scrollTo(0,0);return render()}
+  if(a==='back'){VG.sel='';ls.set('casa.vgsel','');scrollTo(0,0);return render()}
+  if(a==='nova')return openViagem(null);
+  if(a==='editv')return openViagem(v);
+  if(a==='comida')return openViagem(v,'comida');
+  if(a==='aba'){VG.aba=el.dataset.aba;ls.set('casa.vgaba',VG.aba);return render()}
+  if(a==='add')return openItem(el.dataset.tipo,null,el.dataset.d);
+  if(a==='edit'){if(x&&x.tipo!=='mala')openItem(x.tipo,x);return}
+  if(a==='feito'&&x){put('viagem_itens',{...x,feito:!x.feito});return render()}
+  if(a==='mdel'&&x){del('viagem_itens',x.id);render();return toast('Item removido',()=>put('viagem_itens',x))}
+  if(a==='mreset'){vItens(VG.sel).filter(y=>y.tipo==='mala'&&y.feito).forEach(y=>put('viagem_itens',{...y,feito:false}));render();return toast('Lista pronta para a volta')}
+  if(a==='sugestao'&&v){const tem=new Set(vItens(v.id).filter(y=>y.tipo==='mala').map(y=>semKey(y.t)));let n=0,ct=Date.now();
+    for(const t of MALA_SUG)if(!tem.has(semKey(t))){put('viagem_itens',{id:uid(),v:v.id,tipo:'mala',t,d:'',h:'',d2:'',h2:'',valor:0,local:'',info:{},feito:false,ct:ct+n,by:me});n++}
+    render();return toast(n?`${n} ${n>1?'itens adicionados':'item adicionado'}`:'As sugestões já estão na lista')}
+  if(a==='copy'){try{await navigator.clipboard.writeText(el.dataset.txt);toast('Copiado: '+el.dataset.txt)}catch(_){toast(el.dataset.txt)}return}});
+
 function vChat(){const box=$('#msgs');if(mode==='loading'){box.innerHTML=loading();return}
   const list=[...S.mensagens.values()].sort((a,b)=>a.ts-b.ts);
   const near=innerHeight+scrollY>=document.documentElement.scrollHeight-160;
@@ -313,13 +463,13 @@ function render(){$('#date').textContent=cap(fLong.format(new Date()));
   document.querySelectorAll('[data-who]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.who===who));
   document.querySelectorAll('.view').forEach(v=>v.hidden=v.id!=='v-'+view);
   document.querySelectorAll('.tab').forEach(b=>b.dataset.go===view?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
-  $('#fab').hidden=view==='compras'||view==='chat'||view==='casa'||view==='dev';document.body.dataset.v=view;
+  $('#fab').hidden=view==='compras'||view==='chat'||view==='casa'||view==='dev'||view==='viagens';document.body.dataset.v=view;
   const un=me?[...S.mensagens.values()].filter(m=>m.ts>seen&&m.a!==me&&!(m.by===me&&(m.a==='ia'||m.a==='claude'))).length:0;
   $('#badge').hidden=!un||view==='chat';$('#badge').textContent=un>9?'9+':un;
-  ({hoje:vHoje,tarefas:vTarefas,agenda:vAgenda,compras:vCompras,casa:vCasa,dev:vDev,chat:vChat})[view]();
+  ({hoje:vHoje,tarefas:vTarefas,agenda:vAgenda,compras:vCompras,casa:vCasa,dev:vDev,chat:vChat,viagens:vViagens})[view]();
   if(!$('#ssemp').hidden)renderSempre()}
 
-function go(v){if(v==='contas'||v==='cecilia')v='casa';if(v==='devocional')v='dev';if(!['hoje','tarefas','agenda','compras','casa','dev','chat'].includes(v))v='hoje';view=v;forceBottom=v==='chat';if(location.hash!=='#'+v)try{history.replaceState(null,'','#'+v)}catch(e){}if(v!=='chat')scrollTo(0,0);render()}
+function go(v){if(v==='contas'||v==='cecilia')v='casa';if(v==='devocional')v='dev';if(v==='viagem')v='viagens';if(!['hoje','tarefas','agenda','compras','casa','dev','chat','viagens'].includes(v))v='hoje';view=v;forceBottom=v==='chat';if(location.hash!=='#'+v)try{history.replaceState(null,'','#'+v)}catch(e){}if(v!=='chat')scrollTo(0,0);render()}
 
 function complete(t){
   if(t.r&&t.d){const nx={...t,id:uid(),d:nextDate(t.d,t.r),done:false,doneAt:0,ct:Date.now()};
@@ -374,7 +524,7 @@ $('#cform').addEventListener('submit',e=>{e.preventDefault();const v=$('#cin').v
 $('#prev').addEventListener('click',()=>{const[y,m]=cur.split('-').map(Number);cur=iso(new Date(y,m-2,1)).slice(0,7);vAgenda()});
 $('#next').addEventListener('click',()=>{const[y,m]=cur.split('-').map(Number);cur=iso(new Date(y,m,1)).slice(0,7);vAgenda()});
 $('#fab').addEventListener('click',()=>openSheet(null));
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('#sheet').hidden)closeSheet();for(const s of ['#nc','#ask','#skc','#ssemp','#ssiri'])$(s).hidden=true}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('#sheet').hidden)closeSheet();for(const s of ['#nc','#ask','#skc','#ssemp','#ssiri','#svg','#svi'])$(s).hidden=true}});
 
 /* ---------- formulários: conta, Cecília, de sempre ---------- */
 let kEditing=null;
@@ -474,6 +624,8 @@ function onAdded(col,id){const o=S[col].get(id);if(!o||localIds.has(id))return;c
   if(col==='mensagens'){if(o.a===me||o.by===me)return;if(view==='chat'&&!document.hidden)return;notify({who:o.a,title:P[o.a]+(o.by?' para '+P[o.by]:''),body:o.t,go:'chat'},quiet)}
   else if(col==='tarefas'){if(o.done||o.by===me||!forMe(o))return;
     notify({who:o.by,title:o.by?P[o.by]+(o.k==='e'?' marcou um compromisso':' criou uma tarefa'):'Nova tarefa',body:`${o.t} · ${when(o)}`+(o.p==='ambos'?' · para os dois':' · para você'),go:o.k==='e'?'agenda':o.d===today()?'hoje':'tarefas'},quiet)}
+  else if(col==='viagens'){if(o.by===me||!o.by)return;notify({who:o.by,title:P[o.by]+' criou uma viagem',body:`${o.destino}${o.inicio?' · '+vPeriodo(o):''}`,go:'viagens'},quiet)}
+  else if(col==='viagem_itens'){if(o.by===me||!o.by||o.tipo==='mala')return;const vv=S.viagens.get(o.v);notify({who:o.by,title:P[o.by]+' adicionou à viagem'+(vv?' '+vv.destino:''),body:`${VNOVO[o.tipo]}: ${o.t}`,go:'viagens'},quiet)}
   else if(col==='avisos'){if(o.by===me||!o.by)return;notify({who:o.by,title:P[o.by]+' deixou um aviso',body:o.t,go:'hoje'},quiet)}
   else if(col==='contas'){if(o.pago||o.by===me||!o.by)return;notify({who:o.by,title:P[o.by]+' adicionou uma conta',body:`${o.t} · ${money(o.valor)} · vence ${dm(o.venc)}`,go:'contas'},quiet)}
   else if(col==='compras'){if(o.done||o.by===me)return;shopQ.push(o);clearTimeout(shopT);
@@ -631,16 +783,16 @@ $('#fotoin').addEventListener('change',async e=>{const f=e.target.files&&e.targe
 /* ---------- dados e login ---------- */
 let channel=null,loadingAll=false;
 async function loadAll(){if(!sb||loadingAll)return;loadingAll=true;
-  try{const[t,c,m,k,se,av]=await Promise.all([sb.from('tarefas').select('*'),sb.from('compras').select('*'),sb.from('mensagens').select('*').order('ts',{ascending:false}).limit(300),sb.from('contas').select('*'),sb.from('sempre').select('*'),sb.from('avisos').select('*')]);
-    const er=[t,c,m,k,se,av].find(x=>x.error);if(er)throw er.error;loadDev();
-    for(const[col,res]of[['tarefas',t],['compras',c],['mensagens',m],['contas',k],['sempre',se],['avisos',av]]){const old=S[col];const nw=new Map();for(const r of res.data)nw.set(r.id,clean(col,r.id,r));for(const it of fila)if(it.col===col){if(it.op==='del')nw.delete(it.id);else nw.set(it.id,clean(col,it.id,it.row))}
+  try{const[t,c,m,k,se,av,vg,vi]=await Promise.all([sb.from('tarefas').select('*'),sb.from('compras').select('*'),sb.from('mensagens').select('*').order('ts',{ascending:false}).limit(300),sb.from('contas').select('*'),sb.from('sempre').select('*'),sb.from('avisos').select('*'),sb.from('viagens').select('*'),sb.from('viagem_itens').select('*')]);
+    const er=[t,c,m,k,se,av,vg,vi].find(x=>x.error);if(er)throw er.error;loadDev();
+    for(const[col,res]of[['tarefas',t],['compras',c],['mensagens',m],['contas',k],['sempre',se],['avisos',av],['viagens',vg],['viagem_itens',vi]]){const old=S[col];const nw=new Map();for(const r of res.data)nw.set(r.id,clean(col,r.id,r));for(const it of fila)if(it.col===col){if(it.op==='del')nw.delete(it.id);else nw.set(it.id,clean(col,it.id,it.row))}
       if(mode!=='loading')for(const id of nw.keys())if(!old.has(id)&&greeted)setTimeout(()=>onAdded(col,id),0);S[col]=nw}
     mode='db';setStatus('ok');for(const x of [...S.compras.values()])if(x.done)del('compras',x.id);{const td=today();for(const x of [...S.avisos.values()])if(x.ate&&x.ate<td)del('avisos',x.id)}render();saveCache();greet();flush()}
   catch(e){console.error(e);setStatus('warn');if(mode==='loading'){mode='db';render()}}
   finally{loadingAll=false}}
 function subscribe(){if(channel)sb.removeChannel(channel);
   const h=col=>p=>{const rid=(p.new&&p.new.id)||(p.old&&p.old.id);if(rid&&pendente(col,rid))return;if(p.eventType==='DELETE'){if(p.old&&p.old.id)S[col].delete(p.old.id)}else{const o=clean(col,p.new.id,p.new),nw=!S[col].has(o.id);S[col].set(o.id,o);if(p.eventType==='INSERT'&&nw)onAdded(col,o.id)}saveCache();render()};
-  channel=sb.channel('casa');for(const col of ['tarefas','compras','mensagens','contas','sempre','avisos'])channel.on('postgres_changes',{event:'*',schema:'public',table:col},h(col));
+  channel=sb.channel('casa');for(const col of ['tarefas','compras','mensagens','contas','sempre','avisos','viagens','viagem_itens'])channel.on('postgres_changes',{event:'*',schema:'public',table:col},h(col));
   for(const tb of ['dev_plano','dev_lido'])channel.on('postgres_changes',{event:'*',schema:'public',table:tb},()=>loadDev());
   channel.subscribe(st=>{if(st==='SUBSCRIBED')setStatus('ok');else if(st==='CHANNEL_ERROR'||st==='TIMED_OUT'||st==='CLOSED')setStatus('warn')})}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&me){flush();loadAll();if(!channel||channel.state!=='joined')subscribe()}});
