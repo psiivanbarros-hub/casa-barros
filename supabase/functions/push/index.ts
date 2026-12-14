@@ -111,6 +111,11 @@ async function evento(req: Request, body: { tipo?: string; ids?: string[]; de?: 
     const txt = rows.slice(0, 3).map((r) => `${r.t} ${brl.format(Number(r.valor) || 0)}, vence ${dm(r.venc)}`).join("; ");
     return json({ ok: await enviar([outro], { title: rows.length > 1 ? `${n[eu]} adicionou ${rows.length} contas` : `${n[eu]} adicionou uma conta`, body: txt, url: "./#contas", tag: "conta-" + ids[0] }) });
   }
+  if (body.tipo === "aviso") {
+    const { data: rows } = await admin.from("avisos").select("t").in("id", ids);
+    if (!rows?.length) return json({ ok: 0 });
+    return json({ ok: await enviar([outro], { title: `${n[eu]} deixou um aviso`, body: String(rows[0].t).slice(0, 180), url: "./#hoje", tag: "aviso-" + ids[0] }) });
+  }
   if (body.tipo === "teste") {
     return json({ ok: await enviar([eu], { title: "Casa Barros", body: "As notificações estão funcionando neste aparelho.", url: "./#hoje", tag: "teste" }) });
   }

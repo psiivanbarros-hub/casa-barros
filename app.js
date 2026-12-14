@@ -25,7 +25,7 @@ const fShort=new Intl.DateTimeFormat('pt-BR',{weekday:'short',day:'numeric',mont
 const fMonth=new Intl.DateTimeFormat('pt-BR',{month:'long',year:'numeric'});
 const ls={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}};
 
-const S={tarefas:new Map(),compras:new Map(),mensagens:new Map(),contas:new Map(),sempre:new Map()};
+const S={tarefas:new Map(),compras:new Map(),mensagens:new Map(),contas:new Map(),sempre:new Map(),avisos:new Map()};
 const undos={};let thinking=false,aUndo=null,abusy=false;
 let sb=null,me='',mode='loading',editing=null,undoFn=null,tt,shownDay=today(),forceBottom=false,pushOn=false;
 let seen=+ls.get('casa.seen',0)||0;
@@ -41,6 +41,7 @@ function clean(col,id,o){
   const P3=v=>['ivan','joyce','ambos'].includes(v)?v:'ambos',D=v=>/^\d{4}-\d\d-\d\d$/.test(v)?v:'';
   if(col==='compras')return{id,t:String(o.t||''),done:!!o.done,ct:+o.ct||0,by};
   if(col==='sempre')return{id,t:String(o.t||''),ct:+o.ct||0};
+  if(col==='avisos')return{id,t:String(o.t||'').slice(0,140),ate:D(o.ate),ct:+o.ct||0,by};
   if(col==='contas')return{id,t:String(o.t||''),valor:Math.round((+o.valor||0)*100)/100,venc:D(o.venc),r:['m','a'].includes(o.r)?o.r:'',p:P3(o.p),n:String(o.n||''),pago:!!o.pago,pagoEm:+(o.pagoEm??o.pago_em)||0,ct:+o.ct||0,by};
   if(col==='mensagens')return{id,a:['ivan','joyce','claude','ia'].includes(o.a)?o.a:'ivan',by,t:String(o.t||'').slice(0,4000),ts:+o.ts||0,ch:Array.isArray(o.ch)?o.ch.slice(0,40).map(String):[]};
   return{id,t:String(o.t||''),d:/^\d{4}-\d\d-\d\d$/.test(o.d)?o.d:'',h:/^\d\d:\d\d$/.test(o.h)?o.h:'',hf:/^\d\d:\d\d$/.test(o.hf)&&/^\d\d:\d\d$/.test(o.h)&&o.hf>o.h?o.hf:'',p:['ivan','joyce','ambos'].includes(o.p)?o.p:'ambos',c:String(o.c||''),r:['d','s','m'].includes(o.r)?o.r:'',k:['t','e','te'].includes(o.k)?o.k:'te',av:/^(-|\d+(,\d+)*)?$/.test(o.av||'')?String(o.av||''):'',n:String(o.n||''),done:!!o.done,doneAt:+(o.doneAt??o.done_at)||0,ct:+o.ct||0,by};
@@ -48,6 +49,7 @@ function clean(col,id,o){
 const toRow=(col,o)=>col==='tarefas'?{id:o.id,t:o.t,d:o.d,h:o.h,hf:o.hf,av:o.av,k:o.k,p:o.p,c:o.c,r:o.r,n:o.n,done:o.done,done_at:o.doneAt,ct:o.ct,by:o.by,updated_at:new Date().toISOString()}
   :col==='compras'?{id:o.id,t:o.t,done:o.done,ct:o.ct,by:o.by}
   :col==='sempre'?{id:o.id,t:o.t,ct:o.ct}
+  :col==='avisos'?{id:o.id,t:o.t,ate:o.ate,ct:o.ct,by:o.by}
   :col==='contas'?{id:o.id,t:o.t,valor:o.valor,venc:o.venc,r:o.r,p:o.p,n:o.n,pago:o.pago,pago_em:o.pagoEm,ct:o.ct,by:o.by,updated_at:new Date().toISOString()}
   :{id:o.id,a:o.a,by:o.by,t:o.t,ts:o.ts,ch:o.ch};
 
@@ -67,6 +69,7 @@ function enfileira(col,id,op,row,novo){const k=col+'/'+id,i=fila.findIndex(x=>x.
   if(i>=0){const prev=fila.splice(i,1)[0];if(op==='del'&&prev.novo&&prev.op==='put'){filaSave();return}novo=novo||prev.novo}
   fila.push({k,col,id,op,row,novo:!!novo});filaSave();flush()}
 function notifyNovo(col,id){if(col==='compras'){shopNew.push(id);clearTimeout(shopNT);shopNT=setTimeout(()=>{avisar('compra',shopNew);shopNew=[]},3000)}
+  else if(col==='avisos')avisar('aviso',[id]);
   else if(col==='tarefas'||col==='mensagens'||col==='contas')avisar(col==='tarefas'?'tarefa':col==='contas'?'conta':'mensagem',[id])}
 async function flush(){if(flushing||!sb||!me||!fila.length){syncUI();return}flushing=true;let caiu=false;
   try{while(fila.length){const it=emVoo=fila[0];let error=null;
@@ -113,12 +116,18 @@ function vHoje(){if(mode==='loading')return void($('#hoje').innerHTML=loading())
   const open=tod.filter(t=>!t.done),done=tod.filter(t=>t.done),n=tod.length,k=done.length;
   const shop=[...S.compras.values()].filter(x=>!x.done).length;
   $('#hoje').innerHTML=`<div class="hero"><p class="big">${n?`${k} de ${n}`:ag.length?`${ag.length} ${ag.length>1?'compromissos':'compromisso'}`:'Dia livre'}</p><p class="sub">${n?(k===n?'tudo feito por hoje':'tarefas de hoje concluídas'):ag.length?'na agenda de hoje, nenhuma tarefa':'nada marcado para hoje. Toque em + para adicionar.'}</p><div class="bar"><i style="width:${n?Math.round(k/n*100):0}%"></i></div></div>`
+   +mural(td)
    +(ag.length?`<h2 class="sec">Agenda de hoje <span>${ag.length}</span></h2><ul class="list">${ag.map(arow).join('')}</ul>`:'')
    +sec('Atrasadas',over,'list','warn')+sec(ag.length?'Tarefas para hoje':'Para hoje',open,'day')
    +(k?`<details class="old" id="hfeitas" ${hFeitasOpen?'open':''}><summary>Feitas hoje (${k})</summary><ul class="list">${done.map(t=>row(t,'day')).join('')}</ul></details>`:'')
    +hojeCards(td)
-   +`<button class="shopcard" data-go="compras"><span>${shop?`${shop} ${shop>1?'itens':'item'} na lista de compras`:'Lista de compras vazia'}</span><span aria-hidden="true">→</span></button>`;
+   +`<button class="shopcard" data-go="compras"><span>${shop?`${shop} ${shop>1?'itens':'item'} na lista de compras`:'Lista de compras vazia'}</span><span aria-hidden="true">→</span></button>`
+   +`<button class="avnew" data-act="anew">+ Aviso</button>`;
   const hf=$('#hfeitas');if(hf)hf.addEventListener('toggle',()=>{hFeitasOpen=hf.open})}
+const PIN='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4h6l-1 6 3 3H7l3-3z"/><path d="M12 13v7"/></svg>';
+const avAtivos=td=>[...S.avisos.values()].filter(a=>!a.ate||a.ate>=td).sort((a,b)=>b.ct-a.ct);
+function mural(td){const l=avAtivos(td);if(!l.length)return'';
+  return`<ul class="mural">${l.map(a=>`<li data-aid="${esc(a.id)}"><span class="pin" aria-hidden="true">${PIN}</span><span class="mt"><b>${esc(a.t)}</b><small>${esc(P[a.by]||'Aviso')}${a.ate?' · até '+(a.ate===td?'hoje':dm(a.ate)):''}</small></span><button class="x" data-act="adel" aria-label="Dispensar aviso: ${esc(a.t)}">×</button></li>`).join('')}</ul>`}
 function hojeCards(td){let h=devCard();const wk=addDays(td,7);
   const ks=[...S.contas.values()].filter(c=>!c.pago&&c.venc&&c.venc<=wk).sort(cntSort);
   if(ks.length){const late=ks.filter(c=>c.venc<td).length,tot=ks.reduce((s,c)=>s+c.valor,0);
@@ -359,6 +368,8 @@ $('#f').addEventListener('submit',e=>{e.preventDefault();pkClose();const title=$
 $('#fdel').addEventListener('click',()=>{const t=S.tarefas.get(editing);if(!t)return;del('tarefas',t.id);closeSheet();toast('Tarefa excluída',()=>put('tarefas',t))});
 $('#undo').addEventListener('click',()=>{const f=undoFn;undoFn=null;$('#toast').classList.remove('on');if(f)f()});
 $('#q').addEventListener('input',e=>{q=e.target.value;vTarefas()});
+$('#avf').addEventListener('submit',e=>{e.preventDefault();const t=$('#avt').value.trim();if(!t)return;
+  put('avisos',{id:uid(),t:t.slice(0,140),ate:$('#avd').value,ct:Date.now(),by:me},{novo:true});$('#sav').hidden=true;toast('Aviso fixado')});
 $('#cform').addEventListener('submit',e=>{e.preventDefault();const v=$('#cin').value.trim();if(!v)return;put('compras',{id:uid(),t:v.slice(0,80),done:false,ct:Date.now(),by:me},{novo:true});$('#cin').value='';$('#cin').focus()});
 $('#prev').addEventListener('click',()=>{const[y,m]=cur.split('-').map(Number);cur=iso(new Date(y,m-2,1)).slice(0,7);vAgenda()});
 $('#next').addEventListener('click',()=>{const[y,m]=cur.split('-').map(Number);cur=iso(new Date(y,m,1)).slice(0,7);vAgenda()});
@@ -431,6 +442,8 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-act],[dat
   if(el.dataset.day){sel=el.dataset.day;return vAgenda()}
   const id=el.closest('li')?.dataset.id,a=el.dataset.act,li=el.closest('li');
   if(a&&a.startsWith('dev'))return devAct(a);
+  if(a==='anew'){$('#avt').value='';$('#avd').value='';$('#sav').hidden=false;setTimeout(()=>$('#avt').focus(),50);return}
+  if(a==='adel'){const aid=li.dataset.aid,x=S.avisos.get(aid);if(x){del('avisos',aid);toast('Aviso dispensado',()=>put('avisos',x))}return}
   if(a==='knew')return openConta(null);if(a==='kedit')return openConta(S.contas.get(li.dataset.cid));if(a==='kpay')return payConta(li.dataset.cid);
   if(a==='cfav'){const x=S.compras.get(id);if(!x)return;const f=isSempre(x.t);if(f){del('sempre',f.id);toast('Saiu dos de sempre',()=>put('sempre',f))}else{addSempre(x.t);toast('Salvo nos de sempre')}return}
   if(a==='toggle')toggle(id);else if(a==='edit')openSheet(S.tarefas.get(id));
@@ -474,6 +487,7 @@ function onAdded(col,id){const o=S[col].get(id);if(!o||localIds.has(id))return;c
   if(col==='mensagens'){if(o.a===me||o.by===me)return;if(view==='chat'&&!document.hidden)return;notify({who:o.a,title:P[o.a]+(o.by?' para '+P[o.by]:''),body:o.t,go:'chat'},quiet)}
   else if(col==='tarefas'){if(o.done||o.by===me||!forMe(o))return;
     notify({who:o.by,title:o.by?P[o.by]+(o.k==='e'?' marcou um compromisso':' criou uma tarefa'):'Nova tarefa',body:`${o.t} · ${when(o)}`+(o.p==='ambos'?' · para os dois':' · para você'),go:o.k==='e'?'agenda':o.d===today()?'hoje':'tarefas'},quiet)}
+  else if(col==='avisos'){if(o.by===me||!o.by)return;notify({who:o.by,title:P[o.by]+' deixou um aviso',body:o.t,go:'hoje'},quiet)}
   else if(col==='contas'){if(o.pago||o.by===me||!o.by)return;notify({who:o.by,title:P[o.by]+' adicionou uma conta',body:`${o.t} · ${money(o.valor)} · vence ${dm(o.venc)}`,go:'contas'},quiet)}
   else if(col==='compras'){if(o.done||o.by===me)return;shopQ.push(o);clearTimeout(shopT);
     shopT=setTimeout(()=>{const by=shopQ[0].by,nm=shopQ.map(x=>x.t);shopQ=[];notify({who:by,title:(by?P[by]+' adicionou':'Novo')+' na lista de compras',body:nm.slice(0,4).join(', ')+(nm.length>4?` e mais ${nm.length-4}`:''),go:'compras'},quiet)},2500)}}
@@ -543,8 +557,8 @@ Contas a pagar (id|conta|valor R$|vencimento|quem paga|repete m=mensal a=anual):
 ${kont}
 ${hist?`Chat recente:\n${hist}\nVocê foi chamado no chat: responda curto e leve.\n`:''}Pedido: «${q}»
 Responda apenas com o JSON, sem nenhum texto antes ou depois: {"resposta":"1 ou 2 frases em português, sem travessões","acoes":[...]}
-Ações: {"tipo":"criar_tarefa","t","k","d","h","hf","p","c","r","n"} (k: "e" compromisso de agenda com dia e hora marcados, como consulta, aula, reunião, viagem; "t" afazer do dia a dia; "te" só se pedirem nos dois; d AAAA-MM-DD, h início HH:MM, hf fim HH:MM se disser até quando, p ivan|joyce|ambos, c ${CATS.join('|')}, r d|s|m; omita campos vazios) | {"tipo":"atualizar_tarefa","id",só campos que mudam} | {"tipo":"concluir_tarefa","id"} | {"tipo":"excluir_tarefa","id"} | {"tipo":"adicionar_compra","t"} | {"tipo":"marcar_compra","id"} | {"tipo":"remover_compra","id"} | {"tipo":"criar_conta","t","valor":número,"venc":"AAAA-MM-DD","p","r":"m|a"} | {"tipo":"pagar_conta","id"}
-Regras: faça só o pedido. Boleto ou conta com valor = criar_conta. Itens de mercado vão para compras, um por ação. Pergunta: acoes vazio e responda o essencial. Só exclua se pedido claramente. Faltou dado essencial: pergunte, acoes vazio.`}
+Ações: {"tipo":"criar_tarefa","t","k","d","h","hf","p","c","r","n"} (k: "e" compromisso de agenda com dia e hora marcados, como consulta, aula, reunião, viagem; "t" afazer do dia a dia; "te" só se pedirem nos dois; d AAAA-MM-DD, h início HH:MM, hf fim HH:MM se disser até quando, p ivan|joyce|ambos, c ${CATS.join('|')}, r d|s|m; omita campos vazios) | {"tipo":"atualizar_tarefa","id",só campos que mudam} | {"tipo":"concluir_tarefa","id"} | {"tipo":"excluir_tarefa","id"} | {"tipo":"adicionar_compra","t"} | {"tipo":"marcar_compra","id"} | {"tipo":"remover_compra","id"} | {"tipo":"criar_conta","t","valor":número,"venc":"AAAA-MM-DD","p","r":"m|a"} | {"tipo":"pagar_conta","id"} | {"tipo":"criar_aviso","t","ate":"AAAA-MM-DD opcional"}
+Regras: faça só o pedido. Boleto ou conta com valor = criar_conta. Recado para ficar visível aos dois ("avisa a Joyce que...", "deixa um aviso") = criar_aviso. Itens de mercado vão para compras, um por ação. Pergunta: acoes vazio e responda o essencial. Só exclua se pedido claramente. Faltou dado essencial: pergunte, acoes vazio.`}
 
 function applyActions(acts){const undo=[],lines=[],novasT=[],novasC=[];
   for(const a of acts.slice(0,40)){if(!a||typeof a!=='object')continue;const id=IAMAP[a.id]||String(a.id||''),old=S.tarefas.get(id),it=S.compras.get(id);
@@ -553,6 +567,7 @@ function applyActions(acts){const undo=[],lines=[],novasT=[],novasC=[];
     else if(a.tipo==='concluir_tarefa'&&old&&!old.done){undo.push(complete(old).undo);lines.push('Concluída: '+old.t)}
     else if(a.tipo==='excluir_tarefa'&&old){del('tarefas',id);undo.push(()=>put('tarefas',old));lines.push('Excluída: '+old.t)}
     else if(a.tipo==='adicionar_compra'){const t=String(a.t||'').trim().slice(0,80);if(!t)continue;const x={id:uid(),t,done:false,ct:Date.now(),by:me};put('compras',x);novasC.push(x.id);undo.push(()=>del('compras',x.id));lines.push('Na lista de compras: '+t)}
+    else if(a.tipo==='criar_aviso'){const t=String(a.t||'').trim().slice(0,140);if(!t)continue;const x={id:uid(),t,ate:/^\d{4}-\d\d-\d\d$/.test(a.ate)?a.ate:'',ct:Date.now(),by:me};put('avisos',x,{novo:true});undo.push(()=>del('avisos',x.id));lines.push('Aviso fixado: '+t)}
     else if(a.tipo==='marcar_compra'&&it){del('compras',id);undo.push(()=>put('compras',{...it,done:false}));lines.push('Comprado: '+it.t)}
     else if(a.tipo==='criar_conta'){const o=clean('contas',uid(),{t:a.t,valor:parseValor(a.valor),venc:a.venc,p:a.p,r:a.r,n:a.n,ct:Date.now(),by:me});if(!o.t.trim())continue;if(!o.venc)o.venc=today();put('contas',o,{novo:true});undo.push(()=>del('contas',o.id));lines.push(`Nova conta: ${o.t}, ${money(o.valor)}, vence ${dm(o.venc)}`)}
     else if(a.tipo==='pagar_conta'&&S.contas.get(id)&&!S.contas.get(id).pago){const c=S.contas.get(id);payConta(id);undo.push(()=>{for(const x of [...S.contas.values()])if(x.id!==c.id&&!x.pago&&x.t===c.t&&x.ct>c.ct&&Date.now()-x.ct<60000)del('contas',x.id);put('contas',c)});lines.push('Paga: '+c.t)}
@@ -629,16 +644,16 @@ $('#fotoin').addEventListener('change',async e=>{const f=e.target.files&&e.targe
 /* ---------- dados e login ---------- */
 let channel=null,loadingAll=false;
 async function loadAll(){if(!sb||loadingAll)return;loadingAll=true;
-  try{const[t,c,m,k,se]=await Promise.all([sb.from('tarefas').select('*'),sb.from('compras').select('*'),sb.from('mensagens').select('*').order('ts',{ascending:false}).limit(300),sb.from('contas').select('*'),sb.from('sempre').select('*')]);
-    const er=[t,c,m,k,se].find(x=>x.error);if(er)throw er.error;loadDev();
-    for(const[col,res]of[['tarefas',t],['compras',c],['mensagens',m],['contas',k],['sempre',se]]){const old=S[col];const nw=new Map();for(const r of res.data)nw.set(r.id,clean(col,r.id,r));for(const it of fila)if(it.col===col){if(it.op==='del')nw.delete(it.id);else nw.set(it.id,clean(col,it.id,it.row))}
+  try{const[t,c,m,k,se,av]=await Promise.all([sb.from('tarefas').select('*'),sb.from('compras').select('*'),sb.from('mensagens').select('*').order('ts',{ascending:false}).limit(300),sb.from('contas').select('*'),sb.from('sempre').select('*'),sb.from('avisos').select('*')]);
+    const er=[t,c,m,k,se,av].find(x=>x.error);if(er)throw er.error;loadDev();
+    for(const[col,res]of[['tarefas',t],['compras',c],['mensagens',m],['contas',k],['sempre',se],['avisos',av]]){const old=S[col];const nw=new Map();for(const r of res.data)nw.set(r.id,clean(col,r.id,r));for(const it of fila)if(it.col===col){if(it.op==='del')nw.delete(it.id);else nw.set(it.id,clean(col,it.id,it.row))}
       if(mode!=='loading')for(const id of nw.keys())if(!old.has(id)&&greeted)setTimeout(()=>onAdded(col,id),0);S[col]=nw}
-    mode='db';setStatus('ok');for(const x of [...S.compras.values()])if(x.done)del('compras',x.id);render();saveCache();greet();flush()}
+    mode='db';setStatus('ok');for(const x of [...S.compras.values()])if(x.done)del('compras',x.id);{const td=today();for(const x of [...S.avisos.values()])if(x.ate&&x.ate<td)del('avisos',x.id)}render();saveCache();greet();flush()}
   catch(e){console.error(e);setStatus('warn');if(mode==='loading'){mode='db';render()}}
   finally{loadingAll=false}}
 function subscribe(){if(channel)sb.removeChannel(channel);
   const h=col=>p=>{const rid=(p.new&&p.new.id)||(p.old&&p.old.id);if(rid&&pendente(col,rid))return;if(p.eventType==='DELETE'){if(p.old&&p.old.id)S[col].delete(p.old.id)}else{const o=clean(col,p.new.id,p.new),nw=!S[col].has(o.id);S[col].set(o.id,o);if(p.eventType==='INSERT'&&nw)onAdded(col,o.id)}saveCache();render()};
-  channel=sb.channel('casa');for(const col of ['tarefas','compras','mensagens','contas','sempre'])channel.on('postgres_changes',{event:'*',schema:'public',table:col},h(col));
+  channel=sb.channel('casa');for(const col of ['tarefas','compras','mensagens','contas','sempre','avisos'])channel.on('postgres_changes',{event:'*',schema:'public',table:col},h(col));
   for(const tb of ['dev_plano','dev_lido'])channel.on('postgres_changes',{event:'*',schema:'public',table:tb},()=>loadDev());
   channel.subscribe(st=>{if(st==='SUBSCRIBED')setStatus('ok');else if(st==='CHANNEL_ERROR'||st==='TIMED_OUT'||st==='CLOSED')setStatus('warn')})}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&me){flush();loadAll();if(!channel||channel.state!=='joined')subscribe()}});
