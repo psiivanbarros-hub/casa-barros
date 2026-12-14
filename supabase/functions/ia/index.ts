@@ -17,7 +17,8 @@ function parseJson(t: string) {
   return null;
 }
 
-async function claude(models: string[], key: string, prompt: string, maxTokens = 800) {
+// deno-lint-ignore no-explicit-any
+async function claude(models: string[], key: string, prompt: string | any[], maxTokens = 800) {
   let last = { status: 0, raw: "", model: "", text: "" };
   let simples = false;
   for (const model of models) {
@@ -55,7 +56,8 @@ Deno.serve(async (req) => {
       if (!ck) return json({ temChave: false });
       const db = await req.json().catch(() => ({}));
       const teste = String(db.prompt || "Responda só com a palavra ok.").slice(0, 15000);
-      const c2 = await claude(modelosClaude(cf.claude_model), ck, teste, db.prompt ? 800 : 50);
+      const docs = Array.isArray(db.arquivos) ? db.arquivos.slice(0, 2).map((a: { tipo: string; dados: string }) => a.tipo === "application/pdf" ? { type: "document", source: { type: "base64", media_type: "application/pdf", data: a.dados } } : { type: "image", source: { type: "base64", media_type: a.tipo, data: a.dados } }) : [];
+      const c2 = await claude(modelosClaude(cf.claude_model), ck, docs.length ? [...docs, { type: "text", text: teste }] : teste, db.prompt ? 1200 : 50);
       let uso = null;
       try { uso = JSON.parse(c2.raw).usage; } catch { /* segue */ }
       return json({ provedor: "claude", temChave: true, model: c2.model, status: c2.status, uso, resposta: (c2.text || c2.raw).slice(0, 1500) });
@@ -73,6 +75,22 @@ Deno.serve(async (req) => {
     const body = await req.json().catch(() => ({}));
     const prompt = String(body.prompt ?? "");
     if (!prompt || prompt.length > 15000) return json({ erro: "pedido_invalido" }, 400);
+    // anexos (PDF e imagens) para o Claude ler: até 4 arquivos, cerca de 9 MB no total
+    const anexos = Array.isArray(body.arquivos) ? body.arquivos.slice(0, 4) : [];
+    let totalB64 = 0;
+    // deno-lint-ignore no-explicit-any
+    const blocos: any[] = [];
+    for (const a of anexos) {
+      const tipo = String(a?.tipo || ""), dados = String(a?.dados || "");
+      if (!dados || !/^[A-Za-z0-9+/=]+$/.test(dados.slice(0, 200))) return json({ erro: "arquivo_invalido" }, 400);
+      totalB64 += dados.length;
+      if (tipo === "application/pdf") blocos.push({ type: "document", source: { type: "base64", media_type: "application/pdf", data: dados } });
+      else if (["image/jpeg", "image/png", "image/webp", "image/gif"].includes(tipo)) blocos.push({ type: "image", source: { type: "base64", media_type: tipo, data: dados } });
+      else return json({ erro: "arquivo_invalido" }, 400);
+    }
+    if (totalB64 > 12_500_000) return json({ erro: "arquivo_grande" }, 413);
+    const conteudo = blocos.length ? [...blocos, { type: "text", text: prompt }] : prompt;
+    const maxOut = Math.min(2000, Math.max(300, Number(body.max) || 800));
 
     const { data: cfgRows } = await admin.from("config").select("k,v").in("k", ["claude_model", "ia_limite_dia"]);
     const cfg = Object.fromEntries((cfgRows ?? []).map((r) => [r.k, r.v]));
@@ -83,7 +101,7 @@ Deno.serve(async (req) => {
     if ((uso?.n ?? 0) >= limite) return json({ erro: "limite_diario" }, 429);
     await admin.from("ia_uso").upsert({ pessoa: m.pessoa, dia, n: (uso?.n ?? 0) + 1 });
 
-    const res = await claude(modelosClaude(cfg.claude_model), ckey, prompt);
+    const res = await claude(modelosClaude(cfg.claude_model), ckey, conteudo, maxOut);
     if (res.status !== 200) {
       console.error("claude", res.model, res.status, res.raw.slice(0, 500));
       return json({ erro: res.status === 429 || res.status === 529 || res.status === 503 ? "ia_ocupada" : res.status === 401 || res.status === 403 ? "ia_chave" : res.status === 400 && /credit/i.test(res.raw) ? "ia_sem_credito" : "ia_falhou", status: res.status }, 502);

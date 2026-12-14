@@ -1,5 +1,5 @@
-const CACHE = 'casa-v50';
-const SHELL = ['./', './index.html', './app.js?v=50', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
+const CACHE = 'casa-v51';
+const SHELL = ['./', './index.html', './app.js?v=51', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 const CDN = ['https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js'];
 
 self.addEventListener('install', (e) => {

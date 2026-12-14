@@ -385,7 +385,7 @@ function vgMala(v,it){const l=it.filter(x=>x.tipo==='mala').sort((a,b)=>a.feito-
   return h}
 function vgDetalhe(v){const it=vItens(v.id),c=vCustos(v);
   let h=`<div class="vgtop"><button class="vgback" data-vg="back">‹ Viagens</button><button class="link" data-vg="editv">Editar viagem</button></div>
-  <div class="hero vghero"><p class="vgst">${esc(vStatus(v))}</p><p class="big">${esc(v.destino||v.nome||'Viagem')}</p>${v.nome&&v.destino?`<p class="sub">${esc(v.nome)}</p>`:''}${v.inicio||c.total?`<p class="sub">${v.inicio?esc(vPeriodo(v)):''}${v.inicio&&c.total?' · ':''}${c.total?money(c.total)+' previstos':''}</p>`:''}${vProximo(v,it)}</div>
+  <div class="hero vghero"><p class="vgst">${esc(vStatus(v))}</p><p class="big">${esc(v.destino||v.nome||'Viagem')}</p>${v.nome&&v.destino?`<p class="sub">${esc(v.nome)}</p>`:''}${v.inicio||c.total?`<p class="sub">${v.inicio?esc(vPeriodo(v)):''}${v.inicio&&c.total?' · ':''}${c.total?money(c.total)+' previstos':''}</p>`:''}${vProximo(v,it)}<button class="vcbtn" data-vg="claude">${STAR}<span><b>Preencher com o Claude</b><small>Mande o PDF ou o print da reserva</small></span></button></div>
   <div class="vgtabs" role="tablist">${[['roteiro','Roteiro'],['reservas','Reservas'],['gastos','Gastos'],['mala','Mala']].map(([k,l])=>`<button role="tab" aria-selected="${VG.aba===k}" data-vg="aba" data-aba="${k}">${l}</button>`).join('')}</div><div class="vgbody">`;
   h+=({roteiro:vgRoteiro,reservas:vgReservas,gastos:vgGastos,mala:vgMala}[VG.aba]||vgRoteiro)(v,it,c);
   if(v.notas&&VG.aba==='roteiro')h+=`<h2 class="sec">Notas</h2><p class="vnotas">${esc(v.notas)}</p>`;
@@ -393,6 +393,81 @@ function vgDetalhe(v){const it=vItens(v.id),c=vCustos(v);
 function vViagens(){const box=$('#vgbox');if(mode==='loading')return void(box.innerHTML=loading());
   let v=VG.sel&&S.viagens.get(VG.sel);if(VG.sel&&!v&&mode==='db'){VG.sel='';ls.set('casa.vgsel','')}
   const op=box.querySelector('details[open]');box.innerHTML=v?vgDetalhe(v):vgLista();if(op&&box.querySelector('details'))box.querySelector('details').open=true}
+/* viagem na agenda: voos, transfers, passeios e check-in/out viram compromissos */
+const vgRota=x=>[x.info.de,x.info.para].filter(Boolean).join(' → ');
+function vgAg(x,remover){const ids=['vg-'+x.id,'vg-'+x.id+'-s'],w={},v=S.viagens.get(x.v),dest=v?(v.destino||v.nome):'viagem';
+  if(!remover&&x.d&&['voo','transfer','passeio','hosp'].includes(x.tipo)){const r=vgRota(x);
+    if(x.tipo==='voo')w[ids[0]]={t:`Voo ${x.t}${r?' · '+r:''}`,d:x.d,h:x.h,hf:x.h2&&x.h&&x.h2>x.h?x.h2:''};
+    else if(x.tipo==='transfer')w[ids[0]]={t:`Transfer ${x.t}${r?' · '+r:''}`,d:x.d,h:x.h};
+    else if(x.tipo==='passeio')w[ids[0]]={t:x.t,d:x.d,h:x.h};
+    else{w[ids[0]]={t:'Check-in: '+x.t,d:x.d,h:x.h};if(x.d2)w[ids[1]]={t:'Check-out: '+x.t,d:x.d2,h:x.h2}}}
+  for(const id of ids){const q=w[id],cur=S.tarefas.get(id);
+    if(!q){if(cur)del('tarefas',id);continue}
+    const n=`Viagem ${dest}${x.local?' · '+x.local:''}`;
+    if(cur&&cur.t===q.t&&cur.d===q.d&&cur.h===(q.h||'')&&cur.hf===(q.hf||'')&&cur.n===n&&cur.k==='e')continue;
+    put('tarefas',{id,t:q.t,d:q.d,h:q.h||'',hf:q.hf||'',k:'e',p:cur?cur.p:'ambos',c:'Lazer',r:'',n,av:cur?cur.av:'',done:cur?cur.done:false,doneAt:cur?cur.doneAt:0,ct:cur?cur.ct:Date.now(),by:cur?cur.by:me})}}
+function vput(x,opt){put('viagem_itens',x,opt);if(x.tipo!=='mala'&&x.tipo!=='gasto')vgAg(S.viagem_itens.get(x.id)||x)}
+function vdel(x){del('viagem_itens',x.id);if(x.tipo!=='mala'&&x.tipo!=='gasto')vgAg(x,true)}
+function vgAgBackfill(){if(ls.get('casa.vgag',0)>=1||!S.viagem_itens.size)return;for(const x of S.viagem_itens.values())if(x.d&&['voo','transfer','passeio','hosp'].includes(x.tipo)&&S.viagens.has(x.v))vgAg(x);ls.set('casa.vgag',1)}
+/* Claude da viagem: lê PDFs e prints de reservas e preenche sozinho */
+let vcArq=[],vcBusy=false,vcHist=[];
+const vcSheet=()=>$('#svc');
+function vcRender(){const box=$('#vcmsgs');
+  box.innerHTML=vcHist.length?vcHist.map((m,i)=>m.de==='eu'?`<div class="vcm eu"><p>${esc(m.t)}</p>${m.arqs&&m.arqs.length?`<span class="vcfs">${m.arqs.map(a=>`<i>${esc(a)}</i>`).join('')}</span>`:''}</div>`
+    :`<div class="vcm cl"><span class="from">Claude</span><p>${esc(m.t)}</p>${m.feitos&&m.feitos.length?`<ul>${m.feitos.map(f=>`<li>✓ ${esc(f)}</li>`).join('')}</ul>${m.undo?`<button type="button" class="link sm" data-vcundo="${i}">Desfazer</button>`:''}`:''}</div>`).join('')
+    +(vcBusy?'<div class="vcm cl"><span class="from">Claude</span><p>Lendo…</p></div>':'')
+    :`<p class="nhint">Mande o PDF ou o print da reserva, do bilhete, do voucher ou do e-mail de confirmação, e eu preencho a viagem. Também dá para escrever, ex.: "jantar no Mangai dia 7 às 20h".</p>`;
+  $('#vcfiles').innerHTML=vcArq.map((a,i)=>`<span class="vcchip">${esc(a.nome)}<button type="button" data-vcrm="${i}" aria-label="Tirar ${esc(a.nome)}">×</button></span>`).join('');
+  $('#vcsend').disabled=vcBusy;box.scrollTop=box.scrollHeight}
+function openVC(){if(!S.viagens.get(VG.sel))return;vcSheet().hidden=false;vcRender();setTimeout(()=>$('#vctxt').focus(),60)}
+const b64=buf=>{let s='';const u=new Uint8Array(buf);for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s)};
+async function vcLer(f){if(f.type==='application/pdf'||/\.pdf$/i.test(f.name)){if(f.size>6e6)throw new Error('O PDF '+f.name+' passa de 6 MB.');return{nome:f.name,tipo:'application/pdf',dados:b64(await f.arrayBuffer())}}
+  if(!/^image\//.test(f.type))throw new Error('Mande PDF ou imagem.');
+  const bmp=await createImageBitmap(f),k=Math.min(1,1800/Math.max(bmp.width,bmp.height)),cv=document.createElement('canvas');cv.width=Math.round(bmp.width*k);cv.height=Math.round(bmp.height*k);
+  const cx=cv.getContext('2d');cx.fillStyle='#fff';cx.fillRect(0,0,cv.width,cv.height);cx.drawImage(bmp,0,0,cv.width,cv.height);
+  return{nome:f.name||'imagem',tipo:'image/jpeg',dados:cv.toDataURL('image/jpeg',.85).split(',')[1]}}
+$('#vcfile').addEventListener('change',async e=>{const fs=[...e.target.files];e.target.value='';
+  for(const f of fs){if(vcArq.length>=4){toast('No máximo 4 arquivos por vez.');break}try{vcArq.push(await vcLer(f))}catch(err){toast(err.message||'Não consegui abrir esse arquivo.')}}
+  const tot=vcArq.reduce((s,a)=>s+a.dados.length,0);if(tot>12e6){vcArq.pop();toast('Arquivos grandes demais. Mande um de cada vez.')}vcRender()});
+function vcPrompt(v,texto,nArq){const it=vItens(v.id).filter(x=>x.tipo!=='mala'),map={};
+  const lin=it.map((x,i)=>{map['i'+(i+1)]=x.id;const inf=Object.entries(x.info).filter(([k])=>k!=='n').map(([k,val])=>k+'='+val).join(' ');return[`i${i+1}`,x.tipo,x.t,x.d,x.h,x.d2,x.h2,x.valor||'',x.local,inf].join('|').replace(/\|+$/,'')}).join('\n')||'(nenhum)';
+  const mala=vItens(v.id).filter(x=>x.tipo==='mala').map(x=>x.t).join(', ')||'(vazia)';
+  return{map,prompt:`Você organiza a viagem do casal ${P.ivan} e ${P.joyce} no app Casa Barros. Hoje: ${today()}.
+Viagem: destino=${v.destino}; nome=${v.nome}; ida=${v.inicio}; volta=${v.fim}; pessoas=${v.pessoas}; comida_por_dia=${v.comida}.
+Itens cadastrados (id|tipo|título|data|hora|data2|hora2|valor|local|detalhes):
+${lin}
+Mala: ${mala}
+${nArq?`Arquivos anexados: ${nArq}. Leia todos com atenção (reservas, bilhetes, vouchers, e-mails).\n`:''}Pedido: «${(texto||'Preencha a viagem com o que estiver nos arquivos.').slice(0,2000)}»
+Responda só com JSON: {"resposta":"curta, em português, sem travessões","viagem":{},"novos":[],"atualizar":[]}
+viagem: só campos a definir ou corrigir (destino,nome,inicio,fim,pessoas,comida). novos: itens {tipo,t,d,h,d2,h2,valor,local,de,para,loc,cod,tel,link,n}. atualizar: {id:"i1",...só os campos que mudam}.
+Tipos: voo (passagem aérea, ônibus ou trem; t=companhia e número; de, para; d=data; h=saída; h2=chegada; loc=localizador), hosp (t=nome; local=endereço; d,h=check-in; d2,h2=check-out; cod=código da reserva; tel; link), transfer (t=empresa ou serviço; de, para; d; h; tel), passeio (t; d; h; local), gasto (t; valor), mala (t).
+Regras: datas AAAA-MM-DD, horas HH:MM 24h, valor em reais como número (total pago). Se um mesmo valor cobre vários itens (ida e volta compradas juntas), coloque o valor só no primeiro e 0 nos outros. Ida e volta são dois itens voo; cada trecho com conexão é um item. Se o item já existe, use atualizar em vez de novos. Só mude a viagem se a informação vier do pedido ou dos arquivos. Nunca invente dados que não estão lá. Se for só uma pergunta, responda e deixe as listas vazias.`}}
+async function vcEnviar(){if(vcBusy)return;const v=S.viagens.get(VG.sel);if(!v)return;const texto=$('#vctxt').value.trim();if(!texto&&!vcArq.length)return;
+  if(!navigator.onLine)return toast('Sem internet agora. O Claude precisa de conexão.');
+  const arqs=vcArq;vcArq=[];$('#vctxt').value='';vcHist.push({de:'eu',t:texto||'Preencher com os arquivos',arqs:arqs.map(a=>a.nome)});vcBusy=true;vcRender();
+  const{map,prompt}=vcPrompt(v,texto,arqs.length);
+  try{const{data,error}=await sb.functions.invoke('ia',{body:{prompt,arquivos:arqs.map(a=>({tipo:a.tipo,dados:a.dados})),max:arqs.length?2000:900}});
+    if(error){let c='';try{const b=await error.context.json();c=b&&b.erro}catch(x){}throw new Error(c||'falhou')}
+    if(!data||!data.ok)throw new Error((data&&data.erro)||'falhou');
+    const r=data.data||{},feitos=[],undo=[],cv=S.viagens.get(v.id);
+    const ISOr=/^\d{4}-\d\d-\d\d$/,HMr=/^\d\d:\d\d$/,TIP=['voo','hosp','transfer','passeio','gasto','mala'];
+    const norm=o=>{const info={};for(const k of VINFO)if(o[k]!=null&&o[k]!=='')info[k]=String(o[k]);return{t:String(o.t||'').trim().slice(0,140),d:ISOr.test(o.d)?o.d:'',h:HMr.test(o.h)?o.h:'',d2:ISOr.test(o.d2)?o.d2:'',h2:HMr.test(o.h2)?o.h2:'',valor:Math.max(0,typeof o.valor==='number'?o.valor:parseValor(o.valor)),local:String(o.local||'').slice(0,200),info}};
+    if(r.viagem&&typeof r.viagem==='object'&&cv){const nv={...cv};let mud=false;for(const k of ['destino','nome','inicio','fim','pessoas','comida']){const val=r.viagem[k];if(val==null||val==='')continue;
+        if((k==='inicio'||k==='fim')&&!ISOr.test(val))continue;nv[k]=k==='pessoas'?parseInt(val)||cv.pessoas:k==='comida'?Number(val)||cv.comida:String(val).slice(0,80);mud=mud||nv[k]!==cv[k]}
+      if(nv.inicio&&nv.fim&&nv.fim<nv.inicio)[nv.inicio,nv.fim]=[nv.fim,nv.inicio];
+      if(mud){put('viagens',nv);undo.push(()=>put('viagens',cv));feitos.push('Viagem: '+[nv.destino,vPeriodo(nv)].filter(Boolean).join(' · '))}}
+    let ct=Date.now();
+    for(const o of (Array.isArray(r.novos)?r.novos:[]).slice(0,30)){const tipo=TIP.includes(o.tipo)?o.tipo:'';const n=norm(o);if(!tipo||!n.t)continue;
+      const x={id:uid(),v:v.id,tipo,...n,feito:false,ct:ct++,by:me};vput(x,{novo:true});undo.push(()=>vdel(x));feitos.push(`${tipo==='mala'?'Mala':VNOVO[tipo]}: ${n.t}${n.d?' · '+vdm(n.d):''}`)}
+    for(const o of (Array.isArray(r.atualizar)?r.atualizar:[]).slice(0,30)){const old=S.viagem_itens.get(map[o.id]);if(!old)continue;const n=norm({...old,...old.info,...o});
+      const x={...old,...Object.fromEntries(Object.entries(n).filter(([k,val])=>k==='info'?true:o[k]!=null&&o[k]!=='')),info:{...old.info,...n.info}};vput(x);undo.push(()=>vput(old));feitos.push('Atualizado: '+x.t)}
+    vcHist.push({de:'cl',t:String(r.resposta||'').trim()||(feitos.length?'Pronto!':'Não encontrei nada para preencher.'),feitos,undo:undo.length?undo:null});render()}
+  catch(e){vcArq=arqs;const c=e&&e.message;vcHist.push({de:'cl',t:c==='arquivo_grande'?'Os arquivos ficaram grandes demais. Mande um de cada vez.':c==='arquivo_invalido'?'Não consegui ler esse arquivo. Mande em PDF, JPG ou PNG.':iaErro(e)})}
+  finally{vcBusy=false;vcRender()}}
+$('#vcf').addEventListener('submit',e=>{e.preventDefault();vcEnviar()});
+$('#vctxt').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&matchMedia('(pointer:fine)').matches){e.preventDefault();vcEnviar()}});
+$('#svc').addEventListener('click',e=>{const rm=e.target.closest('[data-vcrm]');if(rm){vcArq.splice(+rm.dataset.vcrm,1);return vcRender()}
+  const u=e.target.closest('[data-vcundo]');if(u){const m=vcHist[+u.dataset.vcundo];if(m&&m.undo){m.undo.slice().reverse().forEach(f=>f());m.undo=null;m.feitos=m.feitos.map(f=>f+' (desfeito)');render();vcRender();toast('Desfeito')}}});
 /* formulário da viagem */
 let vgEditing=null;
 function openViagem(v,foco){vgEditing=v?v.id:null;$('#vgtitle').textContent=v?'Editar viagem':'Nova viagem';$('#vgdel').hidden=!v;
@@ -402,10 +477,10 @@ function openViagem(v,foco){vgEditing=v?v.id:null;$('#vgtitle').textContent=v?'E
 $('#vgf').addEventListener('submit',e=>{e.preventDefault();const destino=$('#vgdest').value.trim();if(!destino)return;const old=vgEditing&&S.viagens.get(vgEditing);
   let ini=$('#vgini').value,fim=$('#vgfim').value;if(ini&&fim&&fim<ini)[ini,fim]=[fim,ini];
   const o={id:vgEditing||uid(),destino,nome:$('#vgnome').value.trim(),inicio:ini,fim:fim||ini,pessoas:Math.max(1,Math.min(20,parseInt($('#vgpes').value)||2)),comida:parseValor($('#vgcom').value),notas:$('#vgnot').value.trim(),ct:old?old.ct:Date.now(),by:old?old.by:me};
-  put('viagens',o,{novo:!old});$('#svg').hidden=true;if(!old){VG.sel=o.id;VG.aba='roteiro';ls.set('casa.vgsel',o.id)}render();toast(old?'Viagem atualizada':'Viagem criada')});
+  put('viagens',o,{novo:!old});if(old)vItens(o.id).forEach(x=>{if(x.tipo!=='mala'&&x.tipo!=='gasto')vgAg(x)});$('#svg').hidden=true;if(!old){VG.sel=o.id;VG.aba='roteiro';ls.set('casa.vgsel',o.id)}render();toast(old?'Viagem atualizada':'Viagem criada')});
 $('#vgdel').addEventListener('click',()=>{const v=S.viagens.get(vgEditing);if(!v)return;const it=vItens(v.id);
-  it.forEach(x=>del('viagem_itens',x.id));del('viagens',v.id);$('#svg').hidden=true;VG.sel='';ls.set('casa.vgsel','');render();
-  toast('Viagem excluída',()=>{put('viagens',v);it.forEach(x=>put('viagem_itens',x));VG.sel=v.id;render()})});
+  it.forEach(x=>vdel(x));del('viagens',v.id);$('#svg').hidden=true;VG.sel='';ls.set('casa.vgsel','');render();
+  toast('Viagem excluída',()=>{put('viagens',v);it.forEach(x=>vput(x));VG.sel=v.id;render()})});
 /* formulário de item (passagem, hospedagem, transfer, passeio, gasto) */
 let viEditing=null,viTipo='passeio';
 function openItem(tipo,x,dia){viTipo=x?x.tipo:tipo;viEditing=x?x.id:null;const f=VF[viTipo];if(!f)return;
@@ -422,8 +497,8 @@ $('#vif').addEventListener('submit',e=>{e.preventDefault();const fm=new FormData
   const old=viEditing&&S.viagem_itens.get(viEditing),info={...(old?old.info:{})};for(const k of VINFO)if(fm.has(k))info[k]=g(k);
   let d=g('d'),d2=g('d2');if(viTipo==='hosp'&&d&&d2&&d2<d)[d,d2]=[d2,d];
   const o={id:viEditing||uid(),v:old?old.v:VG.sel,tipo:viTipo,t,d,h:g('h'),d2,h2:g('h2'),valor:parseValor(g('valor')),local:g('local'),info,feito:old?old.feito:false,ct:old?old.ct:Date.now(),by:old?old.by:me};
-  if(!o.v)return;put('viagem_itens',o,{novo:!old});$('#svi').hidden=true;render();toast(old?'Atualizado':VNOVO[viTipo]+(viTipo==='voo'||viTipo==='hosp'?' salva':' salvo'))});
-$('#videl').addEventListener('click',()=>{const x=S.viagem_itens.get(viEditing);if(!x)return;del('viagem_itens',x.id);$('#svi').hidden=true;render();toast('Removido',()=>put('viagem_itens',x))});
+  if(!o.v)return;vput(o,{novo:!old});$('#svi').hidden=true;render();toast(old?'Atualizado':VNOVO[viTipo]+(viTipo==='voo'||viTipo==='hosp'?' salva':' salvo'))});
+$('#videl').addEventListener('click',()=>{const x=S.viagem_itens.get(viEditing);if(!x)return;vdel(x);$('#svi').hidden=true;render();toast('Removido',()=>vput(x))});
 /* cliques e formulários da tela */
 $('#vgbox').addEventListener('submit',e=>{const f=e.target.closest('[data-vgform]');if(!f)return;e.preventDefault();const inp=f.querySelector('input'),t=inp.value.trim();if(!t||!VG.sel)return;
   put('viagem_itens',{id:uid(),v:VG.sel,tipo:'mala',t,d:'',h:'',d2:'',h2:'',valor:0,local:'',info:{},feito:false,ct:Date.now(),by:me});render();setTimeout(()=>{const i=$('#vgbox [data-vgform] input');if(i)i.focus()},30)});
@@ -431,12 +506,13 @@ $('#vgbox').addEventListener('click',async e=>{const el=e.target.closest('[data-
   if(a==='open'){VG.sel=el.dataset.vid;ls.set('casa.vgsel',VG.sel);scrollTo(0,0);return render()}
   if(a==='back'){VG.sel='';ls.set('casa.vgsel','');scrollTo(0,0);return render()}
   if(a==='nova')return openViagem(null);
+  if(a==='claude')return openVC();
   if(a==='editv')return openViagem(v);
   if(a==='comida')return openViagem(v,'comida');
   if(a==='aba'){VG.aba=el.dataset.aba;ls.set('casa.vgaba',VG.aba);return render()}
   if(a==='add')return openItem(el.dataset.tipo,null,el.dataset.d);
   if(a==='edit'){if(x&&x.tipo!=='mala')openItem(x.tipo,x);return}
-  if(a==='feito'&&x){put('viagem_itens',{...x,feito:!x.feito});return render()}
+  if(a==='feito'&&x){vput({...x,feito:!x.feito});return render()}
   if(a==='mdel'&&x){del('viagem_itens',x.id);render();return toast('Item removido',()=>put('viagem_itens',x))}
   if(a==='mreset'){vItens(VG.sel).filter(y=>y.tipo==='mala'&&y.feito).forEach(y=>put('viagem_itens',{...y,feito:false}));render();return toast('Lista pronta para a volta')}
   if(a==='sugestao'&&v){const tem=new Set(vItens(v.id).filter(y=>y.tipo==='mala').map(y=>semKey(y.t)));let n=0,ct=Date.now();
@@ -524,7 +600,7 @@ $('#cform').addEventListener('submit',e=>{e.preventDefault();const v=$('#cin').v
 $('#prev').addEventListener('click',()=>{const[y,m]=cur.split('-').map(Number);cur=iso(new Date(y,m-2,1)).slice(0,7);vAgenda()});
 $('#next').addEventListener('click',()=>{const[y,m]=cur.split('-').map(Number);cur=iso(new Date(y,m,1)).slice(0,7);vAgenda()});
 $('#fab').addEventListener('click',()=>openSheet(null));
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('#sheet').hidden)closeSheet();for(const s of ['#nc','#ask','#skc','#ssemp','#ssiri','#svg','#svi'])$(s).hidden=true}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('#sheet').hidden)closeSheet();for(const s of ['#nc','#ask','#skc','#ssemp','#ssiri','#svg','#svi','#svc'])$(s).hidden=true}});
 
 /* ---------- formulários: conta, Cecília, de sempre ---------- */
 let kEditing=null;
@@ -622,7 +698,7 @@ const forMe=t=>!me||t.p===me||t.p==='ambos';
 let shopQ=[],shopT;
 function onAdded(col,id){const o=S[col].get(id);if(!o||localIds.has(id))return;const quiet=pushOn;
   if(col==='mensagens'){if(o.a===me||o.by===me)return;if(view==='chat'&&!document.hidden)return;notify({who:o.a,title:P[o.a]+(o.by?' para '+P[o.by]:''),body:o.t,go:'chat'},quiet)}
-  else if(col==='tarefas'){if(o.done||o.by===me||!forMe(o))return;
+  else if(col==='tarefas'){if(o.done||o.by===me||!forMe(o)||String(id).startsWith('vg-'))return;
     notify({who:o.by,title:o.by?P[o.by]+(o.k==='e'?' marcou um compromisso':' criou uma tarefa'):'Nova tarefa',body:`${o.t} · ${when(o)}`+(o.p==='ambos'?' · para os dois':' · para você'),go:o.k==='e'?'agenda':o.d===today()?'hoje':'tarefas'},quiet)}
   else if(col==='viagens'){if(o.by===me||!o.by)return;notify({who:o.by,title:P[o.by]+' criou uma viagem',body:`${o.destino}${o.inicio?' · '+vPeriodo(o):''}`,go:'viagens'},quiet)}
   else if(col==='viagem_itens'){if(o.by===me||!o.by||o.tipo==='mala')return;const vv=S.viagens.get(o.v);notify({who:o.by,title:P[o.by]+' adicionou à viagem'+(vv?' '+vv.destino:''),body:`${VNOVO[o.tipo]}: ${o.t}`,go:'viagens'},quiet)}
@@ -787,7 +863,7 @@ async function loadAll(){if(!sb||loadingAll)return;loadingAll=true;
     const er=[t,c,m,k,se,av,vg,vi].find(x=>x.error);if(er)throw er.error;loadDev();
     for(const[col,res]of[['tarefas',t],['compras',c],['mensagens',m],['contas',k],['sempre',se],['avisos',av],['viagens',vg],['viagem_itens',vi]]){const old=S[col];const nw=new Map();for(const r of res.data)nw.set(r.id,clean(col,r.id,r));for(const it of fila)if(it.col===col){if(it.op==='del')nw.delete(it.id);else nw.set(it.id,clean(col,it.id,it.row))}
       if(mode!=='loading')for(const id of nw.keys())if(!old.has(id)&&greeted)setTimeout(()=>onAdded(col,id),0);S[col]=nw}
-    mode='db';setStatus('ok');for(const x of [...S.compras.values()])if(x.done)del('compras',x.id);{const td=today();for(const x of [...S.avisos.values()])if(x.ate&&x.ate<td)del('avisos',x.id)}render();saveCache();greet();flush()}
+    mode='db';setStatus('ok');for(const x of [...S.compras.values()])if(x.done)del('compras',x.id);{const td=today();for(const x of [...S.avisos.values()])if(x.ate&&x.ate<td)del('avisos',x.id)}render();saveCache();greet();flush();vgAgBackfill()}
   catch(e){console.error(e);setStatus('warn');if(mode==='loading'){mode='db';render()}}
   finally{loadingAll=false}}
 function subscribe(){if(channel)sb.removeChannel(channel);
