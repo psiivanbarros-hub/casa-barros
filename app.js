@@ -105,6 +105,7 @@ function row(t,ctx){const m=[];if(t.h)m.push(hora(t));if(t.d&&ctx!=='day')m.push
 function sec(title,list,ctx,cls){if(!list.length)return'';return`<h2 class="sec ${cls||''}">${title} <span>${list.length}</span></h2><ul class="list">${list.map(t=>row(t,ctx)).join('')}</ul>`}
 const loading=()=>mode==='loading'?'<p class="empty">Carregando…</p>':'';
 
+let hFeitasOpen=false;
 function vHoje(){if(mode==='loading')return void($('#hoje').innerHTML=loading());
   const td=today(),todas=[...S.tarefas.values()].filter(mine),all=todas.filter(isTask);
   const ag=todas.filter(t=>t.k==='e'&&t.d===td).sort(byTime);
@@ -113,9 +114,11 @@ function vHoje(){if(mode==='loading')return void($('#hoje').innerHTML=loading())
   const shop=[...S.compras.values()].filter(x=>!x.done).length;
   $('#hoje').innerHTML=`<div class="hero"><p class="big">${n?`${k} de ${n}`:ag.length?`${ag.length} ${ag.length>1?'compromissos':'compromisso'}`:'Dia livre'}</p><p class="sub">${n?(k===n?'tudo feito por hoje':'tarefas de hoje concluídas'):ag.length?'na agenda de hoje, nenhuma tarefa':'nada marcado para hoje. Toque em + para adicionar.'}</p><div class="bar"><i style="width:${n?Math.round(k/n*100):0}%"></i></div></div>`
    +(ag.length?`<h2 class="sec">Agenda de hoje <span>${ag.length}</span></h2><ul class="list">${ag.map(arow).join('')}</ul>`:'')
-   +sec('Atrasadas',over,'list','warn')+sec(ag.length?'Tarefas para hoje':'Para hoje',open,'day')+sec('Feitas',done,'day')
+   +sec('Atrasadas',over,'list','warn')+sec(ag.length?'Tarefas para hoje':'Para hoje',open,'day')
+   +(k?`<details class="old" id="hfeitas" ${hFeitasOpen?'open':''}><summary>Feitas hoje (${k})</summary><ul class="list">${done.map(t=>row(t,'day')).join('')}</ul></details>`:'')
    +hojeCards(td)
-   +`<button class="shopcard" data-go="compras"><span>${shop?`${shop} ${shop>1?'itens':'item'} na lista de compras`:'Lista de compras vazia'}</span><span aria-hidden="true">→</span></button>`}
+   +`<button class="shopcard" data-go="compras"><span>${shop?`${shop} ${shop>1?'itens':'item'} na lista de compras`:'Lista de compras vazia'}</span><span aria-hidden="true">→</span></button>`;
+  const hf=$('#hfeitas');if(hf)hf.addEventListener('toggle',()=>{hFeitasOpen=hf.open})}
 function hojeCards(td){let h=devCard();const wk=addDays(td,7);
   const ks=[...S.contas.values()].filter(c=>!c.pago&&c.venc&&c.venc<=wk).sort(cntSort);
   if(ks.length){const late=ks.filter(c=>c.venc<td).length,tot=ks.reduce((s,c)=>s+c.valor,0);
@@ -247,14 +250,13 @@ const isSempre=t=>{const k=semKey(t);for(const x of S.sempre.values())if(semKey(
 const STAR_O='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="m12 3 2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.8l-5.4 2.9 1.1-6.1L3.2 9.4l6.1-.8z"/></svg>';
 const item=x=>{const fav=isSempre(x.t);return`<li class="item p-shop ${x.done?'done':''}" data-id="${esc(x.id)}"><button class="chk" data-act="ctoggle" aria-label="${x.done?'Devolver':'Marcar'}: ${esc(x.t)}"></button><button class="body" data-act="ctoggle"><span class="tt">${esc(x.t)}</span></button><button class="fav ${fav?'on':''}" data-act="cfav" aria-pressed="${!!fav}" aria-label="${fav?'Tirar dos de sempre':'Salvar nos de sempre'}: ${esc(x.t)}">${STAR_O}</button><button class="x" data-act="cdel" aria-label="Remover ${esc(x.t)}">×</button></li>`};
 function vCompras(){if(mode==='loading')return void($('#clist').innerHTML=loading());
-  const all=[...S.compras.values()].sort((a,b)=>a.ct-b.ct),open=all.filter(x=>!x.done),got=all.filter(x=>x.done);
+  const all=[...S.compras.values()].sort((a,b)=>a.ct-b.ct),open=all.filter(x=>!x.done);
   const ns=S.sempre.size,falta=[...S.sempre.values()].filter(x=>!open.some(o=>semKey(o.t)===semKey(x.t))).length;
   let h=`<button class="semprebtn" id="sempreopen"><span>${STAR_O}<b>De sempre</b></span><em>${ns?(falta?`${falta} ${falta>1?'itens fora':'item fora'} da lista`:'todos já estão na lista'):'salve os itens que vocês sempre compram'}</em></button>`;
   if(open.length){const g={};for(const x of open){const i=secOf(x.t);(g[i]=g[i]||[]).push(x)}
     const ks=Object.keys(g).map(Number).sort((a,b)=>a-b);
     h+=ks.map(i=>`${ks.length>1?`<h2 class="sec">${secName(i)} <span>${g[i].length}</span></h2>`:''}<ul class="list">${g[i].map(item).join('')}</ul>`).join('')}
   else h+='<p class="empty">Lista vazia. Adicione o que está faltando em casa.</p>';
-  if(got.length)h+=`<div class="sh"><h3>No carrinho (${got.length})</h3><button class="link" id="clear">Limpar comprados</button></div><ul class="list">${got.map(item).join('')}</ul>`;
   $('#clist').innerHTML=h}
 function openSempre(){renderSempre();$('#ssemp').hidden=false}
 function renderSempre(){const open=[...S.compras.values()].filter(x=>!x.done);const l=[...S.sempre.values()].sort((a,b)=>secOf(a.t)-secOf(b.t)||a.t.localeCompare(b.t,'pt-BR'));
@@ -432,7 +434,7 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-act],[dat
   if(a==='knew')return openConta(null);if(a==='kedit')return openConta(S.contas.get(li.dataset.cid));if(a==='kpay')return payConta(li.dataset.cid);
   if(a==='cfav'){const x=S.compras.get(id);if(!x)return;const f=isSempre(x.t);if(f){del('sempre',f.id);toast('Saiu dos de sempre',()=>put('sempre',f))}else{addSempre(x.t);toast('Salvo nos de sempre')}return}
   if(a==='toggle')toggle(id);else if(a==='edit')openSheet(S.tarefas.get(id));
-  else if(a==='ctoggle'){const x=S.compras.get(id);if(x)put('compras',{...x,done:!x.done})}
+  else if(a==='ctoggle'){const x=S.compras.get(id);if(x){del('compras',id);toast('Comprado: '+x.t,()=>put('compras',{...x,done:false}))}}
   else if(a==='cdel'){const x=S.compras.get(id);if(x){del('compras',id);toast('Item removido',()=>put('compras',x))}}});
 addEventListener('hashchange',()=>go(location.hash.slice(1)));
 setInterval(()=>{if(today()!==shownDay){shownDay=today();render()}},60000);
@@ -529,13 +531,13 @@ function buildPrompt(q,hist){const now=new Date(),td=today(),wd=new Intl.DateTim
   const recent=Date.now()-864e5;
   const tasks=[...S.tarefas.values()].filter(t=>!t.done||t.doneAt>recent).sort(byTime).slice(0,60).map((t,i)=>{const k='t'+(i+1);IAMAP[k]=t.id;
     return [k,t.t.slice(0,60),t.k,t.p,t.d||'',t.h||'',t.hf||'',t.c||'',t.r||'',t.done?'feita':'',t.n?t.n.slice(0,60):''].join('|').replace(/\|+$/,'')}).join('\n')||'(nenhuma)';
-  const shop=[...S.compras.values()].sort((a,b)=>a.ct-b.ct).slice(0,60).map((x,i)=>{const k='c'+(i+1);IAMAP[k]=x.id;return k+'|'+x.t.slice(0,40)+(x.done?'|carrinho':'')}).join('\n')||'(vazia)';
+  const shop=[...S.compras.values()].sort((a,b)=>a.ct-b.ct).slice(0,60).map((x,i)=>{const k='c'+(i+1);IAMAP[k]=x.id;return k+'|'+x.t.slice(0,40)}).join('\n')||'(vazia)';
   const kont=[...S.contas.values()].filter(c=>!c.pago).sort(cntSort).slice(0,25).map((c,i)=>{const k='k'+(i+1);IAMAP[k]=c.id;return [k,c.t.slice(0,40),c.valor,c.venc,c.p,c.r].join('|').replace(/\|+$/,'')}).join('\n')||'(nenhuma)';
   return `Assistente do app de tarefas do casal ${P.ivan} (ivan) e ${P.joyce} (joyce). Pede: ${P[me]} (${me}); "eu/mim" = essa pessoa; sem ninguém citado = ambos.
 Agora: ${td} ${pad(now.getHours())}:${pad(now.getMinutes())}. Dias: ${days}. Dia da semana sem detalhe = próxima ocorrência, hoje incluído.
 Tarefas e compromissos (id|título|tipo t=tarefa e=agenda te=os dois|p|data|hora início|hora fim|categoria|repete d/s/m|feita|nota):
 ${tasks}
-Compras (id|item|carrinho):
+Compras (id|item):
 ${shop}
 Contas a pagar (id|conta|valor R$|vencimento|quem paga|repete m=mensal a=anual):
 ${kont}
@@ -551,7 +553,7 @@ function applyActions(acts){const undo=[],lines=[],novasT=[],novasC=[];
     else if(a.tipo==='concluir_tarefa'&&old&&!old.done){undo.push(complete(old).undo);lines.push('Concluída: '+old.t)}
     else if(a.tipo==='excluir_tarefa'&&old){del('tarefas',id);undo.push(()=>put('tarefas',old));lines.push('Excluída: '+old.t)}
     else if(a.tipo==='adicionar_compra'){const t=String(a.t||'').trim().slice(0,80);if(!t)continue;const x={id:uid(),t,done:false,ct:Date.now(),by:me};put('compras',x);novasC.push(x.id);undo.push(()=>del('compras',x.id));lines.push('Na lista de compras: '+t)}
-    else if(a.tipo==='marcar_compra'&&it&&!it.done){put('compras',{...it,done:true});undo.push(()=>put('compras',it));lines.push('No carrinho: '+it.t)}
+    else if(a.tipo==='marcar_compra'&&it){del('compras',id);undo.push(()=>put('compras',{...it,done:false}));lines.push('Comprado: '+it.t)}
     else if(a.tipo==='criar_conta'){const o=clean('contas',uid(),{t:a.t,valor:parseValor(a.valor),venc:a.venc,p:a.p,r:a.r,n:a.n,ct:Date.now(),by:me});if(!o.t.trim())continue;if(!o.venc)o.venc=today();put('contas',o,{novo:true});undo.push(()=>del('contas',o.id));lines.push(`Nova conta: ${o.t}, ${money(o.valor)}, vence ${dm(o.venc)}`)}
     else if(a.tipo==='pagar_conta'&&S.contas.get(id)&&!S.contas.get(id).pago){const c=S.contas.get(id);payConta(id);undo.push(()=>{for(const x of [...S.contas.values()])if(x.id!==c.id&&!x.pago&&x.t===c.t&&x.ct>c.ct&&Date.now()-x.ct<60000)del('contas',x.id);put('contas',c)});lines.push('Paga: '+c.t)}
     else if(a.tipo==='remover_compra'&&it){del('compras',id);undo.push(()=>put('compras',it));lines.push('Saiu da lista: '+it.t)}}
@@ -631,7 +633,7 @@ async function loadAll(){if(!sb||loadingAll)return;loadingAll=true;
     const er=[t,c,m,k,se].find(x=>x.error);if(er)throw er.error;loadDev();
     for(const[col,res]of[['tarefas',t],['compras',c],['mensagens',m],['contas',k],['sempre',se]]){const old=S[col];const nw=new Map();for(const r of res.data)nw.set(r.id,clean(col,r.id,r));for(const it of fila)if(it.col===col){if(it.op==='del')nw.delete(it.id);else nw.set(it.id,clean(col,it.id,it.row))}
       if(mode!=='loading')for(const id of nw.keys())if(!old.has(id)&&greeted)setTimeout(()=>onAdded(col,id),0);S[col]=nw}
-    mode='db';setStatus('ok');render();saveCache();greet();flush()}
+    mode='db';setStatus('ok');for(const x of [...S.compras.values()])if(x.done)del('compras',x.id);render();saveCache();greet();flush()}
   catch(e){console.error(e);setStatus('warn');if(mode==='loading'){mode='db';render()}}
   finally{loadingAll=false}}
 function subscribe(){if(channel)sb.removeChannel(channel);
