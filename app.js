@@ -471,13 +471,14 @@ function notify(n,silent){n.ts=Date.now();nlog.unshift({title:n.title,body:n.bod
   let y0=null;el.addEventListener('pointerdown',e=>{y0=e.clientY});
   el.addEventListener('pointermove',e=>{if(y0!==null)el.style.transform=`translateY(${Math.min(0,e.clientY-y0)}px)`});
   el.addEventListener('pointerup',e=>{const dy=y0===null?0:e.clientY-y0;y0=null;el.style.transform='';if(dy<-25){el.dataset.sw='1';dismiss(el)}});
-  el.addEventListener('click',()=>{if(el.dataset.sw)return;dismiss(el);const it=nlog.find(x=>x.ts===n.ts);if(it){it.read=true;saveLog();bellCount()}if(n.go)go(n.go)});
+  el.addEventListener('click',()=>{if(el.dataset.sw)return;dismiss(el);nlog=nlog.filter(x=>x.ts!==n.ts);saveLog();bellCount();if(n.go)go(n.go)});
   box.prepend(el);while(box.children.length>3)box.lastChild.remove();ding();setTimeout(()=>dismiss(el),6000)}
-function openNC(){const l=$('#nlist');
-  l.innerHTML=nlog.length?nlog.map((n,i)=>`<button type="button" class="nitem ${n.read?'':'new'}" data-ni="${i}">${icon(n)}<span class="tx"><span class="nhd"><span>${esc(relTime(n.ts))}</span></span><b>${esc(n.title)}</b><p>${esc(n.body)}</p></span></button>`).join(''):'<p class="empty">Nenhuma notificação por enquanto.</p>';
-  nlog.forEach(n=>n.read=true);saveLog();bellCount();$('#nsnd').checked=snd;pushRender();$('#nc').hidden=false}
+let vistos=[];
+function openNC(){const l=$('#nlist');vistos=nlog.slice();
+  l.innerHTML=vistos.length?vistos.map((n,i)=>`<button type="button" class="nitem ${n.read?'':'new'}" data-ni="${i}">${icon(n)}<span class="tx"><span class="nhd"><span>${esc(relTime(n.ts))}</span></span><b>${esc(n.title)}</b><p>${esc(n.body)}</p></span></button>`).join(''):'<p class="empty">Nenhuma notificação por enquanto.</p>';
+  nlog=[];saveLog();bellCount();$('#nsnd').checked=snd;pushRender();$('#nc').hidden=false}
 $('#bell').addEventListener('click',openNC);
-$('#nlist').addEventListener('click',e=>{const b=e.target.closest('[data-ni]');if(!b)return;const n=nlog[+b.dataset.ni];$('#nc').hidden=true;if(n&&n.go)go(n.go)});
+$('#nlist').addEventListener('click',e=>{const b=e.target.closest('[data-ni]');if(!b)return;const n=vistos[+b.dataset.ni];$('#nc').hidden=true;if(n&&n.go)go(n.go)});
 $('#nclear').addEventListener('click',()=>{nlog=[];saveLog();bellCount();openNC()});
 $('#nsnd').addEventListener('change',e=>{snd=e.target.checked;savePrefs();if(snd)ding()});
 
