@@ -401,11 +401,6 @@ h2.sec+.list+details.later,.list+details.later{margin-top:26px}
 .pmenu button svg{width:20px;height:20px;color:var(--mut);flex:none}.pmenu button span{flex:1}
 .pmenu button em{font-style:normal;font-size:12px;font-weight:700;color:var(--am);background:color-mix(in srgb,var(--am) 14%,#fff);padding:2px 8px;border-radius:99px}
 .pmenu button em:empty{display:none}
-.wast{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:14px;background:var(--card);font-size:14px;font-weight:600;margin:4px 0 6px}
-.wast i{width:9px;height:9px;border-radius:50%;background:var(--mut);flex:none}.wast.on i{background:#25a55a}
-.wacod{display:flex;flex-direction:column;align-items:center;gap:2px;padding:14px;border-radius:14px;border:1.5px dashed var(--line);margin-top:8px}
-.wacod b{font-size:30px;letter-spacing:.18em;font-weight:800}.wacod small{color:var(--mut);font-size:12px}
-.wabtn{display:inline-flex;align-items:center;justify-content:center;text-decoration:none}.wabtn[hidden]{display:none!important}
 .pmenu hr{border:0;border-top:1px solid var(--line);margin:4px 6px}
 .pmsair,.pmsair svg{color:var(--acc)!important}
 .pmenu [data-m=ia] svg{color:var(--am)}
@@ -463,7 +458,6 @@ h2.sec+.list+details.later,.list+details.later{margin-top:26px}
   <div class="pmhead"><span id="pmname"></span><small id="pmmail"></small></div>
   <button role="menuitem" data-m="ia"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2c.4 4.6 2.4 7 7 7.5-4.6.5-6.6 2.9-7 7.5-.4-4.6-2.4-7-7-7.5 4.6-.5 6.6-2.9 7-7.5zM19 15c.2 2 1 3 3 3.2-2 .2-2.8 1.2-3 3.2-.2-2-1-3-3-3.2 2-.2 2.8-1.2 3-3.2z"/></svg><span>Falar com o Claude</span></button>
   <button role="menuitem" data-m="dev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.5C10.5 5 8 4.5 4 4.5v14c4 0 6.5.5 8 2 1.5-1.5 4-2 8-2v-14c-4 0-6.5.5-8 2z"/><path d="M12 6.5v14"/></svg><span>Devocional</span><em id="pmdev"></em></button>
-  <button role="menuitem" data-m="wa"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l1.3-3.9A8 8 0 1 1 8 18.8z"/><path d="M9 9.5c0 3 2.5 5.5 5.5 5.5l1-1.5-2-1-1 .8a4 4 0 0 1-2-2l.8-1-1-2z"/></svg><span>WhatsApp</span><em id="pmwa"></em></button>
   <button role="menuitem" data-m="siri"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span>Atalho da Siri</span></button>
   <button role="menuitem" data-m="notif"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 21h4"/></svg><span>Notificações e ajustes</span></button>
   <button role="menuitem" data-m="foto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><span>Trocar foto</span></button>
@@ -558,24 +552,6 @@ h2.sec+.list+details.later,.list+details.later{margin-top:26px}
   </div>
 </div>
 
-<div class="sheet" id="swa" hidden>
-  <div class="scrim" data-xclose></div>
-  <div class="panel">
-    <h2>WhatsApp</h2>
-    <p class="nhint">Mande mensagem para a Casa Barros no WhatsApp e o Claude coloca direto no app. Ex.: "dentista da Joyce dia 18 às 15h", "coloca leite e pão na lista" ou "o que temos amanhã?".</p>
-    <div class="wast" id="wast"></div>
-    <div id="wapasso">
-      <ol class="steps">
-        <li>Toque em <b>Gerar código</b>.</li>
-        <li>Toque em <b>Abrir no WhatsApp</b> e envie a mensagem com o código, sem mudar nada.</li>
-        <li>Pronto. A resposta chega na hora, e daí é só conversar.</li>
-      </ol>
-      <div class="wacod" id="wacod" hidden><b id="wanum"></b><small>vale por 20 minutos</small></div>
-    </div>
-    <div class="acts"><button type="button" class="ghost" data-xclose>Fechar</button><button type="button" class="pri" id="wagen">Gerar código</button><a class="pri wabtn" id="waopen" target="_blank" rel="noopener" hidden>Abrir no WhatsApp</a></div>
-  </div>
-</div>
-
 <div id="login" hidden>
   <div class="lbox">
     <img class="lmark" src="icon-192.png" alt="">
@@ -596,6 +572,6 @@ h2.sec+.list+details.later,.list+details.later{margin-top:26px}
 <div id="travou" hidden><p>O app demorou para abrir.</p><button type="button" onclick="location.reload()">Recarregar</button></div>
 <script>setTimeout(function(){var d=document.getElementById('date');if(d&&!d.textContent)document.getElementById('travou').hidden=false},8000)</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="app.js?v=48"></script>
+<script src="app.js?v=49"></script>
 </body>
 </html>
