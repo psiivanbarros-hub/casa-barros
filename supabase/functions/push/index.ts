@@ -161,11 +161,17 @@ async function lembretes() {
   }
   if (agora >= 7 * 60 && agora < 7 * 60 + 10) {
     const { data: dia } = await admin.from("tarefas").select("t,h,hf,p").eq("done", false).eq("d", hoje);
+    // tarefas atrasadas (não entram compromissos só de agenda)
+    const { data: atr } = await admin.from("tarefas").select("t,d,p,k").eq("done", false).neq("d", "").lt("d", hoje).neq("k", "e");
     for (const pessoa of ["ivan", "joyce"]) {
-      const l = (dia ?? []).filter((r) => r.p === pessoa || r.p === "ambos").sort((a, b) => (a.h || "99").localeCompare(b.h || "99"));
-      if (!l.length || !(await marcar(`resumo|${hoje}|${pessoa}`))) continue;
-      const txt = l.slice(0, 4).map((r) => r.t + (r.h ? (r.hf ? ` das ${r.h} às ${r.hf}` : " às " + r.h) : "")).join(", ") + (l.length > 4 ? ` e mais ${l.length - 4}` : "");
-      ok += await enviar([pessoa], { title: `Bom dia, ${n[pessoa]}!`, body: `Hoje: ${txt}.`, url: "./#hoje", tag: "resumo" });
+      const minha = (r: { p: string }) => r.p === pessoa || r.p === "ambos";
+      const l = (dia ?? []).filter(minha).sort((a, b) => (a.h || "99").localeCompare(b.h || "99"));
+      const at = (atr ?? []).filter(minha).sort((a, b) => a.d.localeCompare(b.d));
+      if ((!l.length && !at.length) || !(await marcar(`resumo|${hoje}|${pessoa}`))) continue;
+      const partes: string[] = [];
+      if (l.length) partes.push("Hoje: " + l.slice(0, 4).map((r) => r.t + (r.h ? (r.hf ? ` das ${r.h} às ${r.hf}` : " às " + r.h) : "")).join(", ") + (l.length > 4 ? ` e mais ${l.length - 4}` : "") + ".");
+      if (at.length) partes.push(`${at.length > 1 ? at.length + " tarefas atrasadas" : "1 tarefa atrasada"}: ` + at.slice(0, 3).map((r) => r.t).join(", ") + (at.length > 3 ? ` e mais ${at.length - 3}` : "") + ".");
+      ok += await enviar([pessoa], { title: `Bom dia, ${n[pessoa]}!`, body: partes.join(" "), url: "./#hoje", tag: "resumo" });
     }
   }
   await admin.from("notificados").delete().lt("em", new Date(Date.now() - 3 * 864e5).toISOString());

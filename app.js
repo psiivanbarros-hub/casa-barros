@@ -534,8 +534,8 @@ function vChat(){const box=$('#msgs');if(mode==='loading'){box.innerHTML=loading
   const mx=list.length?list[list.length-1].ts:0;if(mx>seen){seen=mx;ls.set('casa.seen',seen)}}
 
 function render(){$('#date').textContent=cap(fLong.format(new Date()));
-  const open=[...S.tarefas.values()].filter(t=>mine(t)&&isTask(t)&&!t.done&&t.d===today()).length;
-  $('#dsub').textContent=mode==='loading'?'':open?`${open} ${open>1?'tarefas pendentes':'tarefa pendente'} hoje`:'Nenhuma pendência para hoje';
+  const td0=today(),pend=[...S.tarefas.values()].filter(t=>mine(t)&&isTask(t)&&!t.done&&t.d),open=pend.filter(t=>t.d===td0).length,atr=pend.filter(t=>t.d<td0).length;
+  $('#dsub').textContent=mode==='loading'?'':[open?`${open} ${open>1?'tarefas pendentes':'tarefa pendente'} hoje`:'',atr?`${atr} ${atr>1?'atrasadas':'atrasada'}`:''].filter(Boolean).join(' · ')||'Nenhuma pendência para hoje';
   document.querySelectorAll('[data-who]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.who===who));
   document.querySelectorAll('.view').forEach(v=>v.hidden=v.id!=='v-'+view);
   document.querySelectorAll('.tab').forEach(b=>b.dataset.go===view?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
