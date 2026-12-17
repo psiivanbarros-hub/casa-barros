@@ -386,6 +386,7 @@ details.old .vgcard{opacity:.75}
 .hsi{display:flex;align-items:center}.hsi input{width:122px!important}.hsi .x{width:36px;height:44px}
 .steps{margin:0;padding-left:22px;display:grid;gap:8px;font-size:15px}
 .steps b{font-weight:700}
+details.scut{border:1px solid var(--line);border-radius:14px;padding:0 14px 12px;margin-top:4px}details.scut summary{min-height:48px}details.scut .steps{margin-top:10px}details.scut>.nhint{margin-top:2px}details.scut .steps+.nhint{margin-top:12px}
 .urlrow{display:flex;gap:8px}.urlrow input{flex:1;font-size:13px!important;color:var(--mut)!important}
 .pkhid{position:absolute!important;opacity:0;pointer-events:none;width:1px!important;height:1px;min-height:0!important;padding:0!important;border:0!important}
 .pkbtn{min-height:48px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);padding:10px 12px;font-size:16px;color:var(--ink);text-align:left;width:100%;display:flex;align-items:center;transition:border-color .15s,box-shadow .15s}
@@ -526,7 +527,7 @@ h2.sec+.list+details.later,.list+details.later{margin-top:26px}
   <button role="menuitem" data-m="ia"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2c.4 4.6 2.4 7 7 7.5-4.6.5-6.6 2.9-7 7.5-.4-4.6-2.4-7-7-7.5 4.6-.5 6.6-2.9 7-7.5zM19 15c.2 2 1 3 3 3.2-2 .2-2.8 1.2-3 3.2-.2-2-1-3-3-3.2 2-.2 2.8-1.2 3-3.2z"/></svg><span>Falar com o Claude</span></button>
   <button role="menuitem" data-m="dev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.5C10.5 5 8 4.5 4 4.5v14c4 0 6.5.5 8 2 1.5-1.5 4-2 8-2v-14c-4 0-6.5.5-8 2z"/><path d="M12 6.5v14"/></svg><span>Devocional</span><em id="pmdev"></em></button>
   <button role="menuitem" data-m="chat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-9l-5 4v-4H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/></svg><span>Conversa</span><span class="badge mbadge" id="badge" hidden></span></button>
-  <button role="menuitem" data-m="siri"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span>Atalho da Siri</span></button>
+  <button role="menuitem" data-m="siri"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span>Atalhos do iPhone</span></button>
   <button role="menuitem" data-m="notif"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 21h4"/></svg><span>Notificações e ajustes</span></button>
   <button role="menuitem" data-m="foto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><span>Trocar foto</span></button>
   <hr>
@@ -544,7 +545,7 @@ h2.sec+.list+details.later,.list+details.later{margin-top:26px}
       <button type="button" class="link sm" id="ptest" hidden style="justify-self:start">Enviar notificação de teste</button>
     </div>
     <label class="sw"><span>Som com o app aberto</span><input type="checkbox" id="nsnd"></label>
-    <button type="button" class="semprebtn" id="siriopen"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><b>Atalho da Siri</b></span><em>configurar</em></button>
+    <button type="button" class="semprebtn" id="siriopen"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><b>Atalhos do iPhone</b></span><em>Siri e WhatsApp</em></button>
     <div class="acct"><span id="meinfo"></span><span><button type="button" class="link sm" id="trocafoto">Trocar foto</button> · <button type="button" class="link sm" id="sair">Sair</button></span></div>
     <div class="acts"><button type="button" class="pri" data-nclose>Fechar</button></div>
   </div>
@@ -639,10 +640,12 @@ h2.sec+.list+details.later,.list+details.later{margin-top:26px}
 <div class="sheet" id="ssiri" hidden>
   <div class="scrim" data-xclose></div>
   <div class="panel">
-    <h2>Atalho da Siri</h2>
-    <p class="nhint">Diga "E aí Siri, Casa Barros" e fale o pedido, sem abrir o app. Ex.: "coloca leite e pão na lista" ou "lembrar de pagar a luz sexta".</p>
+    <h2>Atalhos do iPhone</h2>
+    <p class="nhint">Os dois atalhos usam o seu endereço pessoal. Copie aqui:</p>
     <div class="urlrow"><input id="surl" readonly aria-label="Seu endereço pessoal do atalho"><button type="button" class="pri" id="scopy">Copiar</button></div>
     <p class="nhint">Esse endereço é só seu. Não compartilhe.</p>
+    <details class="later scut"><summary>Falar com a Siri</summary>
+    <p class="nhint">Diga "E aí Siri, Casa Barros" e fale o pedido, sem abrir o app. Ex.: "coloca leite e pão na lista" ou "lembrar de pagar a luz sexta".</p>
     <ol class="steps">
       <li>No iPhone, abra o app <b>Atalhos</b> e toque em <b>+</b>.</li>
       <li>Busque e adicione a ação <b>Ditar Texto</b>.</li>
@@ -650,7 +653,18 @@ h2.sec+.list+details.later,.list+details.later{margin-top:26px}
       <li>Toque na seta dessa ação: <b>Método</b> POST, <b>Corpo da Solicitação</b> JSON. Toque em <b>Adicionar novo campo</b>, escolha <b>Texto</b>, chave <b>texto</b>, e no valor escolha a variável <b>Texto Ditado</b>.</li>
       <li>Adicione a ação <b>Falar Texto</b> (ela já usa o Conteúdo do URL), para a Siri responder o que foi feito.</li>
       <li>Toque no nome do atalho no alto e renomeie para <b>Casa Barros</b>.</li>
+    </ol></details>
+    <details class="later scut" open><summary>Enviar do WhatsApp</summary>
+    <p class="nhint">Mande para o app uma mensagem, um print ou um PDF de qualquer conversa. O Claude lê e coloca no lugar certo: compromisso na Agenda, itens em Compras, boleto em Contas, reserva de hotel ou passagem em Viagens.</p>
+    <ol class="steps">
+      <li>No app <b>Atalhos</b>, toque em <b>+</b>. Toque no nome no alto, depois em <b>ⓘ</b> (Detalhes), e ative <b>Mostrar na Folha de Compartilhamento</b>.</li>
+      <li>Adicione a ação <b>Obter Conteúdo do URL</b> e cole o mesmo endereço copiado acima.</li>
+      <li>Toque na seta dessa ação: <b>Método</b> POST, <b>Corpo da Solicitação</b> Formulário. Toque em <b>Adicionar novo campo</b>, escolha <b>Arquivo</b>, chave <b>arquivo</b>, e no valor escolha a variável <b>Entrada do Atalho</b>.</li>
+      <li>Adicione a ação <b>Mostrar Notificação</b> e coloque nela o <b>Conteúdo do URL</b>, para ver o que foi criado.</li>
+      <li>Renomeie o atalho para <b>Enviar ao Casa Barros</b>.</li>
     </ol>
+    <p class="nhint">Para usar: no WhatsApp, segure a mensagem, toque em <b>Encaminhar</b>, depois no ícone de compartilhar (quadrado com seta), e escolha <b>Enviar ao Casa Barros</b>. Para PDF ou foto, abra o arquivo e toque em compartilhar. Também funciona no Mac, pelo menu Compartilhar.</p>
+    </details>
     <div class="acts"><button type="button" class="ghost" id="snew">Criar endereço novo</button><button type="button" class="pri" data-xclose>Fechar</button></div>
   </div>
 </div>
@@ -675,6 +689,6 @@ h2.sec+.list+details.later,.list+details.later{margin-top:26px}
 <div id="travou" hidden><p>O app demorou para abrir.</p><button type="button" id="travouok">Recarregar</button></div>
 <script>document.getElementById('travouok').addEventListener('click',function(){location.reload()});setTimeout(function(){var d=document.getElementById('date');if(d&&!d.textContent)document.getElementById('travou').hidden=false},8000)</script>
 <script src="vendor/supabase.min.js"></script>
-<script src="app.js?v=55"></script>
+<script src="app.js?v=56"></script>
 </body>
 </html>
