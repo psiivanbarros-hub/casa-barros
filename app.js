@@ -125,7 +125,7 @@ function vHoje(){if(mode==='loading')return void($('#hoje').innerHTML=loading())
   const shop=[...S.compras.values()].filter(x=>!x.done).length;
   const livre=!n&&!ag.length,prox=livre?proximos(td):[];
   $('#hoje').innerHTML=semana(td)+`<div class="hero"><p class="big">${n?`${k} de ${n}`:ag.length?`${ag.length} ${ag.length>1?'compromissos':'compromisso'}`:'Dia livre'}</p>`
-   +(prox.length?`<p class="sub">nada marcado para hoje. Próximos:</p><ul class="prox">${prox.map(t=>`<li><button data-sday="${t.d}"${corSt(t)} class="p-${t.p}"><span class="pq">${esc(relDay(t.d))}${t.h?' · '+esc(t.h):''}</span><span class="pt">${esc(t.t)}</span></button></li>`).join('')}</ul>`
+   +(prox.length?`<p class="sub">nada marcado para hoje. Próximos:</p><ul class="prox">${prox.map(t=>`<li><button data-sday="${t.d}"${corSt(t)} class="p-${t.p}"><span class="pq"><span>${esc(relDay(t.d))}${t.h?' · '+esc(t.h):''}</span><span class="pw">${esc(P[t.p])}</span></span><span class="pt">${esc(t.t)}</span></button></li>`).join('')}</ul>`
      :`<p class="sub">${n?(k===n?'tudo feito por hoje':'tarefas de hoje concluídas'):ag.length?'na agenda de hoje, nenhuma tarefa':'nada marcado para hoje. Toque em + para adicionar.'}</p>${livre?'':`<div class="bar"><i style="width:${n?Math.round(k/n*100):0}%"></i></div>`}`)
    +`</div>`
    +mural(td)
