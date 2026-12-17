@@ -167,13 +167,14 @@ Deno.serve(async (req) => {
     const vref: Record<string, { id: string; destino: string; inicio: string; fim: string; novo?: boolean; usado?: boolean }> = {};
     ativas.forEach((v, i) => vref["v" + (i + 1)] = { id: v.id, destino: v.destino || v.nome || "viagem", inicio: v.inicio, fim: v.fim });
     let itensTxt = "";
-    const existentes: { v: string; tipo: string; t: string; d: string; info: Record<string, string> }[] = [];
+    type Item = { id: string; v: string; tipo: string; t: string; d: string; h: string; d2: string; h2: string; valor: number; local: string; info: Record<string, string> };
+    const existentes: Item[] = [];
     if (ativas.length) {
-      const { data: its } = await admin.from("viagem_itens").select("v,tipo,t,d,info").in("v", ativas.map((v) => v.id)).neq("tipo", "mala").limit(200);
-      existentes.push(...(its ?? []).map((x) => ({ ...x, info: x.info ?? {} })));
+      const { data: its } = await admin.from("viagem_itens").select("id,v,tipo,t,d,h,d2,h2,valor,local,info").in("v", ativas.map((v) => v.id)).neq("tipo", "mala").limit(200);
+      existentes.push(...(its ?? []).map((x) => ({ ...x, valor: Number(x.valor) || 0, info: x.info ?? {} })));
       const rev: Record<string, string> = {};
       for (const [r, v] of Object.entries(vref)) rev[v.id] = r;
-      itensTxt = (its ?? []).map((x) => [rev[x.v], x.tipo, x.t, x.d].join("|")).join("\n");
+      itensTxt = (its ?? []).map((x) => [rev[x.v], x.tipo, x.t, x.d, x.h, x.info?.loc || x.info?.cod || ""].join("|").replace(/\|+$/, "")).join("\n");
     }
 
     const wd = new Intl.DateTimeFormat("pt-BR", { weekday: "short", timeZone: "UTC" });
@@ -191,7 +192,7 @@ ${pedido ? `Texto: «${pedido}»` : "Sem texto."}${anexos.length ? `\nArquivos a
 Hoje é ${dia}. Próximos dias: ${dias}. Dia da semana sem detalhe = próxima ocorrência, hoje incluído.
 ${entrada}
 Viagens cadastradas (ref|destino|ida|volta): ${Object.entries(vref).map(([r, v]) => [r, v.destino, v.inicio, v.fim].join("|")).join("; ") || "nenhuma"}
-${itensTxt ? `Itens já cadastrados nessas viagens (ref|tipo|título|data):\n${itensTxt}\n` : ""}Responda apenas com o JSON, sem texto antes ou depois: {"resposta":"1 frase curta em português, sem travessões","acoes":[...]}
+${itensTxt ? `Itens já cadastrados nessas viagens (ref|tipo|título|data|hora|código):\n${itensTxt}\n` : ""}Responda apenas com o JSON, sem texto antes ou depois: {"resposta":"1 frase curta em português, sem travessões","acoes":[...]}
 Ações:
 {"tipo":"criar_tarefa","t","k","d","h","p","c"} (k "e" compromisso de agenda com dia e hora marcados, como consulta, aula, reunião, aniversário; k "t" afazer do dia a dia; d AAAA-MM-DD; h HH:MM; p ivan|joyce|ambos; c ${CATS.join("|")}; omita vazios)
 {"tipo":"adicionar_compra","t"} (um item por ação, inicial maiúscula)
@@ -199,7 +200,7 @@ Ações:
 {"tipo":"criar_viagem","ref":"n1","destino","inicio","fim"} (só quando a reserva não for de nenhuma viagem cadastrada)
 {"tipo":"item_viagem","viagem":"v1 ou n1","item":"voo|hosp|transfer|passeio|gasto","t","d","h","d2","h2","valor":número,"local","de","para","loc","cod","tel","link","n"}
 Itens de viagem: voo (passagem aérea, ônibus ou trem; t=companhia e número; de, para; d=data; h=saída; h2=chegada; loc=localizador), hosp (t=nome; local=endereço; d,h=check-in; d2,h2=check-out; cod=código da reserva; tel; link), transfer (t=empresa; de, para; d; h; tel), passeio (t; d; h; local), gasto (t; valor). n = observações úteis curtas.
-Regras: itens de mercado vão para compras. Reservas, passagens, hospedagens, transfers e ingressos vão para item_viagem e nunca para criar_tarefa (a agenda é preenchida sozinha). Use a viagem cadastrada que combina pelo destino, pela região ou pelas datas (um voo para o aeroporto mais próximo é da mesma viagem); se nenhuma combina, crie com criar_viagem antes e use a ref dela. Ida e volta são dois itens voo; se um valor cobre os dois, ponha o valor só no primeiro. Não repita o que já está cadastrado. Valor em reais como número. Nunca invente dados que não estão no conteúdo. Conversa sem nada para organizar: acoes vazio e diga isso na resposta.`, anexos, comp || anexos.length ? 1500 : 500);
+Regras: itens de mercado vão para compras. Reservas, passagens, hospedagens, transfers e ingressos vão para item_viagem e nunca para criar_tarefa (a agenda é preenchida sozinha). Use a viagem cadastrada que combina pelo destino, pela região ou pelas datas (um voo para o aeroporto mais próximo é da mesma viagem); se nenhuma combina, crie com criar_viagem antes e use a ref dela. Ida e volta são dois itens voo; se um valor cobre os dois, ponha o valor só no primeiro. Se o conteúdo for de um item já cadastrado (mesmo código ou mesmo serviço), mande item_viagem com o mesmo título e os dados do conteúdo, mesmo que a data ou a hora tenham mudado: o app atualiza o item em vez de duplicar. Valor em reais como número. Nunca invente dados que não estão no conteúdo. Conversa sem nada para organizar: acoes vazio e diga isso na resposta.`, anexos, comp || anexos.length ? 1500 : 500);
       if (r && Array.isArray(r.acoes)) { acoes = r.acoes.slice(0, 30); resposta = String(r.resposta ?? ""); }
       else iaFalhou = true;
     }
@@ -224,6 +225,21 @@ Regras: itens de mercado vão para compras. Reservas, passagens, hospedagens, tr
     const P3 = (p: unknown) => ["ivan", "joyce", "ambos"].includes(String(p)) ? String(p) : "ambos";
     let repetidos = 0, compras0: string[] | null = null, teveItemViagem = false;
     const S = (v: unknown, n: number) => (v == null ? "" : String(v)).trim().slice(0, n);
+
+    const cod = (o: { info: Record<string, string> }) => norm(o.info?.loc || o.info?.cod || "");
+    const nomesAt: string[] = [];
+    // a mesma regra do app: voos, transfers, passeios e check-in/out viram compromissos na agenda
+    function agendaDe(it: Item, destino: string) {
+      const ag: { id: string; t: string; d: string; h: string; hf: string }[] = [];
+      if (!it.d || it.tipo === "gasto") return { ag, n: "" };
+      const rota = [it.info.de, it.info.para].filter(Boolean).join(" → ");
+      const n = `Viagem ${destino}${it.local ? " · " + it.local : ""}`;
+      if (it.tipo === "voo") ag.push({ id: "vg-" + it.id, t: `Voo ${it.t}${rota ? " · " + rota : ""}`, d: it.d, h: it.h, hf: it.h2 && it.h && it.h2 > it.h ? it.h2 : "" });
+      else if (it.tipo === "transfer") ag.push({ id: "vg-" + it.id, t: `Transfer ${it.t}${rota ? " · " + rota : ""}`, d: it.d, h: it.h, hf: "" });
+      else if (it.tipo === "passeio") ag.push({ id: "vg-" + it.id, t: it.t, d: it.d, h: it.h, hf: "" });
+      else { ag.push({ id: "vg-" + it.id, t: "Check-in: " + it.t, d: it.d, h: it.h, hf: "" }); if (it.d2) ag.push({ id: "vg-" + it.id + "-s", t: "Check-out: " + it.t, d: it.d2, h: it.h2, hf: "" }); }
+      return { ag, n };
+    }
 
     async function novaViagem(ref: string, destino: string, inicio: string, fim: string) {
       const id = uid();
@@ -270,32 +286,45 @@ Regras: itens de mercado vão para compras. Reservas, passagens, hospedagens, tr
         for (const k of VINFO) { const val = S(x[k], 600); if (val) info[k] = val; }
         if (info.link && !/^https?:\/\//i.test(info.link)) delete info.link;
         const dItem = ISO.test(String(x.d)) ? String(x.d) : "";
-        const codigo = norm(info.loc || info.cod || "");
-        if (existentes.some((e) => e.v === vg.id && e.tipo === tipo && ((codigo && norm(e.info.loc || e.info.cod || "") === codigo && e.d === dItem) || (e.d === dItem && parecido(e.t, t))))) { repetidos++; vg.usado = true; continue; }
-        existentes.push({ v: vg.id, tipo, t, d: dItem, info });
-        const id = uid();
-        const it = {
-          id, v: vg.id, tipo, t, d: ISO.test(String(x.d)) ? String(x.d) : "", h: HM.test(String(x.h)) ? String(x.h) : "",
+        const novo: Item = {
+          id: uid(), v: vg.id, tipo, t, d: dItem, h: HM.test(String(x.h)) ? String(x.h) : "",
           d2: ISO.test(String(x.d2)) ? String(x.d2) : "", h2: HM.test(String(x.h2)) ? String(x.h2) : "",
-          valor: Math.max(0, Math.round((Number(x.valor) || 0) * 100) / 100), local: S(x.local, 200), info, feito: false, ct: now + i, by: eu,
+          valor: Math.max(0, Math.round((Number(x.valor) || 0) * 100) / 100), local: S(x.local, 200), info,
         };
-        await admin.from("viagem_itens").insert(it);
+        const codigo = cod(novo);
+        const igual = existentes.find((e) => e.v === vg.id && e.tipo === tipo &&
+          ((codigo && cod(e) === codigo && (parecido(e.t, t) || e.d === dItem)) || (parecido(e.t, t) && (e.d === dItem || !dItem))));
         vg.usado = true;
+        if (igual) {
+          // mesmo item: atualiza o que mudou (ex.: horário corrigido) em vez de duplicar
+          const mud: Partial<Item> = {};
+          for (const k of ["d", "h", "d2", "h2", "local"] as const) if (novo[k] && novo[k] !== igual[k]) mud[k] = novo[k];
+          if (novo.valor > 0 && novo.valor !== igual.valor) mud.valor = novo.valor;
+          const infoNova = { ...igual.info };
+          let mudouInfo = false;
+          for (const [k, val] of Object.entries(info)) if (val && infoNova[k] !== val) { infoNova[k] = val; mudouInfo = true; }
+          if (mudouInfo) mud.info = infoNova;
+          if (!Object.keys(mud).length) { repetidos++; continue; }
+          Object.assign(igual, mud);
+          await admin.from("viagem_itens").update({ ...mud, updated_at: new Date().toISOString() }).eq("id", igual.id);
+          const { ag, n } = agendaDe(igual, vg.destino);
+          for (const q of ag) {
+            const { data: cur } = await admin.from("tarefas").select("id").eq("id", q.id).maybeSingle();
+            if (cur) await admin.from("tarefas").update({ t: q.t, d: q.d, h: q.h, hf: q.hf, n, updated_at: new Date().toISOString() }).eq("id", q.id);
+            else await admin.from("tarefas").insert({ ...q, k: "e", p: "ambos", c: "Lazer", r: "", n, cor: "", av: "", done: false, done_at: 0, ct: now + i, by: eu });
+          }
+          nomesAt.push(`${VNOME[tipo]} ${igual.t}${igual.d ? " para " + dm(igual.d) : ""}${igual.h ? " às " + igual.h : ""}`);
+          continue;
+        }
+        existentes.push(novo);
+        const it = { ...novo, feito: false, ct: now + i, by: eu };
+        await admin.from("viagem_itens").insert(it);
         (nomesV[vg.destino] ??= []).push(`${VNOME[tipo]} ${t}${it.d ? " (" + dm(it.d) + ")" : ""}`);
         if (vg.novo) { const l = (datasNovas[vg.id] ??= []); if (it.d) l.push(it.d); if (it.d2) l.push(it.d2); }
-        // a mesma regra do app: voos, transfers, passeios e check-in/out viram compromissos na agenda
-        if (it.d && tipo !== "gasto") {
-          const rota = [info.de, info.para].filter(Boolean).join(" → ");
-          const n = `Viagem ${vg.destino}${it.local ? " · " + it.local : ""}`;
-          const ag: { id: string; t: string; d: string; h: string; hf: string }[] = [];
-          if (tipo === "voo") ag.push({ id: "vg-" + id, t: `Voo ${t}${rota ? " · " + rota : ""}`, d: it.d, h: it.h, hf: it.h2 && it.h && it.h2 > it.h ? it.h2 : "" });
-          else if (tipo === "transfer") ag.push({ id: "vg-" + id, t: `Transfer ${t}${rota ? " · " + rota : ""}`, d: it.d, h: it.h, hf: "" });
-          else if (tipo === "passeio") ag.push({ id: "vg-" + id, t, d: it.d, h: it.h, hf: "" });
-          else { ag.push({ id: "vg-" + id, t: "Check-in: " + t, d: it.d, h: it.h, hf: "" }); if (it.d2) ag.push({ id: "vg-" + id + "-s", t: "Check-out: " + t, d: it.d2, h: it.h2, hf: "" }); }
-          for (const q of ag) {
-            await admin.from("tarefas").insert({ ...q, k: "e", p: "ambos", c: "Lazer", r: "", n, cor: "", av: "", done: false, done_at: 0, ct: now + i, by: eu });
-            novasAg.push(q.id);
-          }
+        const { ag, n } = agendaDe(novo, vg.destino);
+        for (const q of ag) {
+          await admin.from("tarefas").insert({ ...q, k: "e", p: "ambos", c: "Lazer", r: "", n, cor: "", av: "", done: false, done_at: 0, ct: now + i, by: eu });
+          novasAg.push(q.id);
         }
       }
     }
@@ -319,6 +348,7 @@ Regras: itens de mercado vão para compras. Reservas, passagens, hospedagens, tr
     if (nomesK.length) partes.push(`conta: ${juntar(nomesK)}`);
     for (const [dest, l] of Object.entries(nomesV)) partes.push(`viagem ${dest}: ${juntar(l)}`);
     for (const v of Object.values(vref)) if (v.novo && v.id && !v.usado) partes.push(`viagem nova: ${v.destino}`);
+    if (nomesAt.length) partes.push(`atualizei ${juntar(nomesAt)}`);
     const jaTinha = repetidos ? (repetidos === 1 ? "1 item já estava no app." : `${repetidos} itens já estavam no app.`) : "";
     if (!partes.length) return txt(repetidos ? "Isso já estava no app, não precisei mudar nada." : resposta || ent.erro || "Não encontrei nada para organizar.");
     return txt("Pronto. " + partes.join("; ") + "." + (jaTinha ? " " + jaTinha : "") + (ent.erro ? " " + ent.erro : ""));
