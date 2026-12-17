@@ -123,7 +123,11 @@ function vHoje(){if(mode==='loading')return void($('#hoje').innerHTML=loading())
   const over=all.filter(t=>!t.done&&t.d&&t.d<td).sort(byTime),tod=all.filter(t=>t.d===td).sort(byTime);
   const open=tod.filter(t=>!t.done),done=tod.filter(t=>t.done),n=tod.length,k=done.length;
   const shop=[...S.compras.values()].filter(x=>!x.done).length;
-  $('#hoje').innerHTML=`<div class="hero"><p class="big">${n?`${k} de ${n}`:ag.length?`${ag.length} ${ag.length>1?'compromissos':'compromisso'}`:'Dia livre'}</p><p class="sub">${n?(k===n?'tudo feito por hoje':'tarefas de hoje concluídas'):ag.length?'na agenda de hoje, nenhuma tarefa':'nada marcado para hoje. Toque em + para adicionar.'}</p><div class="bar"><i style="width:${n?Math.round(k/n*100):0}%"></i></div></div>`
+  const livre=!n&&!ag.length,prox=livre?proximos(td):[];
+  $('#hoje').innerHTML=semana(td)+`<div class="hero"><p class="big">${n?`${k} de ${n}`:ag.length?`${ag.length} ${ag.length>1?'compromissos':'compromisso'}`:'Dia livre'}</p>`
+   +(prox.length?`<p class="sub">nada marcado para hoje. Próximos:</p><ul class="prox">${prox.map(t=>`<li><button data-sday="${t.d}"${corSt(t)} class="p-${t.p}"><span class="pq">${esc(relDay(t.d))}${t.h?' · '+esc(t.h):''}</span><span class="pt">${esc(t.t)}</span></button></li>`).join('')}</ul>`
+     :`<p class="sub">${n?(k===n?'tudo feito por hoje':'tarefas de hoje concluídas'):ag.length?'na agenda de hoje, nenhuma tarefa':'nada marcado para hoje. Toque em + para adicionar.'}</p>${livre?'':`<div class="bar"><i style="width:${n?Math.round(k/n*100):0}%"></i></div>`}`)
+   +`</div>`
    +mural(td)
    +(ag.length?`<h2 class="sec">Agenda de hoje <span>${ag.length}</span></h2><ul class="list">${ag.map(arow).join('')}</ul>`:'')
    +sec('Atrasadas',over,'list','warn')+sec(ag.length?'Tarefas para hoje':'Para hoje',open,'day')
@@ -132,6 +136,13 @@ function vHoje(){if(mode==='loading')return void($('#hoje').innerHTML=loading())
    +`<button class="shopcard" data-go="compras"><span>${shop?`${shop} ${shop>1?'itens':'item'} na lista de compras`:'Lista de compras vazia'}</span><span aria-hidden="true">→</span></button>`
    +`<button class="avnew" data-act="anew">+ Aviso</button>`;
   const hf=$('#hfeitas');if(hf)hf.addEventListener('toggle',()=>{hFeitasOpen=hf.open})}
+/* faixa da semana e próximos compromissos, na tela Hoje */
+const fWd=new Intl.DateTimeFormat('pt-BR',{weekday:'short'});
+const eventosDe=d=>[...S.tarefas.values()].filter(t=>t.d===d&&mine(t)&&isEvent(t)).sort(byTime);
+function semana(td){let h='';for(let i=0;i<7;i++){const d=addDays(td,i),l=eventosDe(d),x=parse(d);
+    h+=`<button class="sd ${i?'':'td'}" data-sday="${d}" aria-label="${fLong.format(x)}, ${l.length} ${l.length===1?'compromisso':'compromissos'}"><small>${cap(fWd.format(x).replace('.','').slice(0,3))}</small><b>${x.getDate()}</b><span class="dots">${l.slice(0,3).map(t=>`<i class="p-${t.p} ${t.done?'o':''}"${corSt(t)}></i>`).join('')}</span></button>`}
+  return`<div class="semana">${h}</div>`}
+function proximos(td){return[...S.tarefas.values()].filter(t=>t.d&&t.d>td&&!t.done&&mine(t)&&isEvent(t)).sort(byTime).slice(0,3)}
 const PIN='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4h6l-1 6 3 3H7l3-3z"/><path d="M12 13v7"/></svg>';
 const avAtivos=td=>[...S.avisos.values()].filter(a=>!a.ate||a.ate>=td).sort((a,b)=>b.ct-a.ct);
 function mural(td){const l=avAtivos(td);if(!l.length)return'';
@@ -647,7 +658,7 @@ $('#scopy').addEventListener('click',async()=>{const v=$('#surl').value;try{awai
 let sArm=false;$('#snew').addEventListener('click',()=>{if(!sArm){sArm=true;$('#snew').textContent='Toque de novo: o atalho antigo para de funcionar';setTimeout(()=>{sArm=false;$('#snew').textContent='Criar endereço novo'},4000);return}sArm=false;$('#snew').textContent='Criar endereço novo';openSiri(true)});
 
 let armed=null;
-document.addEventListener('click',e=>{const el=e.target.closest('[data-act],[data-go],[data-who],[data-day],[data-close],[data-nclose],[data-aclose],[data-undo],[data-xclose],#clear,#sempreopen');if(!el)return;
+document.addEventListener('click',e=>{const el=e.target.closest('[data-act],[data-go],[data-who],[data-day],[data-sday],[data-close],[data-nclose],[data-aclose],[data-undo],[data-xclose],#clear,#sempreopen');if(!el)return;
   if(el.dataset.xclose!==undefined){el.closest('.sheet').hidden=true;return}
   if(el.id==='sempreopen')return openSempre();
   if(el.dataset.aclose!==undefined){recCancel=true;micStop();$('#ask').hidden=true;return}
@@ -659,6 +670,7 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-act],[dat
   if(el.dataset.go)return go(el.dataset.go);
   if(el.dataset.who){who=el.dataset.who;savePrefs();return render()}
   if(el.dataset.day){sel=el.dataset.day;return vAgenda()}
+  if(el.dataset.sday){sel=el.dataset.sday;cur=sel.slice(0,7);return go('agenda')}
   const id=el.closest('li')?.dataset.id,a=el.dataset.act,li=el.closest('li');
   if(a&&a.startsWith('dev'))return devAct(a);
   if(a==='anew'){$('#avt').value='';$('#avd').value='';$('#sav').hidden=false;setTimeout(()=>$('#avt').focus(),50);return}

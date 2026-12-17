@@ -111,6 +111,17 @@ h2.sec span{font-weight:500}
 .who{flex:none;font-size:13px;font-weight:700;color:var(--pc);background:color-mix(in srgb,var(--pc) 14%,transparent);padding:3px 10px;border-radius:99px}
 .x{flex:none;width:44px;height:44px;font-size:24px;color:var(--mut);border-radius:50%}
 .empty{color:var(--mut);margin:14px 0;font-size:15px}
+.semana{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;margin-top:12px}
+.sd{display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 0 8px;border-radius:14px;color:var(--ink)}
+.sd small{font-size:11px;font-weight:600;color:var(--mut);line-height:1}
+.sd b{font-size:16px;font-weight:700;width:32px;height:32px;display:grid;place-items:center;border-radius:50%}
+.sd.td b{background:var(--ink);color:#fff}
+.sd .dots{min-height:6px}
+@media(hover:hover){.sd:hover{background:var(--card)}}
+.prox{list-style:none;margin:2px 0 0;padding:0;display:grid;gap:6px}
+.prox button{width:100%;text-align:left;display:grid;gap:1px;padding:10px 12px;border-radius:12px;background:var(--bg);border-left:4px solid var(--pc)}
+.prox .pq{font-size:12px;font-weight:700;color:var(--mut)}
+.prox .pt{font-size:15px;font-weight:600;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .hero{margin-top:14px;padding:18px 20px;background:var(--card);border-radius:18px}
 .big{font-size:32px;font-weight:800;line-height:1.05;margin:0}
 .sub{margin:4px 0 12px;color:var(--mut);font-size:15px}
@@ -693,6 +704,6 @@ h2.sec+.list+details.later,.list+details.later{margin-top:26px}
 <div id="travou" hidden><p>O app demorou para abrir.</p><button type="button" id="travouok">Recarregar</button></div>
 <script>document.getElementById('travouok').addEventListener('click',function(){location.reload()});setTimeout(function(){var d=document.getElementById('date');if(d&&!d.textContent)document.getElementById('travou').hidden=false},8000)</script>
 <script src="vendor/supabase.min.js"></script>
-<script src="app.js?v=57"></script>
+<script src="app.js?v=58"></script>
 </body>
 </html>
