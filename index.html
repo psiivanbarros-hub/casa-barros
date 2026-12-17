@@ -255,8 +255,11 @@ details.old{margin-top:20px}details.old summary{cursor:pointer;color:var(--mut);
 .toast button{color:#ffbcb2;font-weight:700;min-height:40px;padding:0 12px;white-space:nowrap;flex:none}
 .sheet{position:fixed;inset:0;z-index:10;display:flex;align-items:flex-end;justify-content:center}
 .sheet[hidden]{display:none}
+html:has(.sheet:not([hidden])),html:has(.sheet:not([hidden])) body{overflow:hidden}
+.pclose{position:absolute;top:14px;right:14px;width:40px;height:40px;min-height:0;padding:0;border:0;border-radius:50%;background:var(--card);color:var(--mut);display:grid;place-items:center;cursor:pointer;z-index:1}
+#ssiri h2{padding-right:48px}
 .scrim{position:absolute;inset:0;background:#2b253088}
-.panel{position:relative;width:100%;max-width:560px;max-height:92vh;overflow:auto;background:var(--bg);border-radius:22px 22px 0 0;padding:22px 20px calc(20px + env(safe-area-inset-bottom));display:grid;gap:14px;animation:up .2s ease-out}
+.panel{position:relative;width:100%;max-width:560px;max-height:92vh;max-height:calc(100dvh - env(safe-area-inset-top) - 12px);overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;background:var(--bg);border-radius:22px 22px 0 0;padding:22px 20px calc(20px + env(safe-area-inset-bottom));display:grid;gap:14px;animation:up .2s ease-out}
 @keyframes up{from{transform:translateY(40px);opacity:0}}
 @media(min-width:620px){.sheet{align-items:center}.panel{border-radius:22px}}
 .panel h2{margin:0;font-size:22px;font-weight:800}
@@ -640,6 +643,7 @@ h2.sec+.list+details.later,.list+details.later{margin-top:26px}
 <div class="sheet" id="ssiri" hidden>
   <div class="scrim" data-xclose></div>
   <div class="panel">
+    <button type="button" class="pclose" data-xclose aria-label="Fechar"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     <h2>Atalhos do iPhone</h2>
     <p class="nhint">Os dois atalhos usam o seu endereço pessoal. Copie aqui:</p>
     <div class="urlrow"><input id="surl" readonly aria-label="Seu endereço pessoal do atalho"><button type="button" class="pri" id="scopy">Copiar</button></div>
@@ -654,7 +658,7 @@ h2.sec+.list+details.later,.list+details.later{margin-top:26px}
       <li>Adicione a ação <b>Falar Texto</b> (ela já usa o Conteúdo do URL), para a Siri responder o que foi feito.</li>
       <li>Toque no nome do atalho no alto e renomeie para <b>Casa Barros</b>.</li>
     </ol></details>
-    <details class="later scut" open><summary>Enviar do WhatsApp</summary>
+    <details class="later scut"><summary>Enviar do WhatsApp</summary>
     <p class="nhint">Mande para o app uma mensagem, um print ou um PDF de qualquer conversa. O Claude lê e coloca no lugar certo: compromisso na Agenda, itens em Compras, boleto em Contas, reserva de hotel ou passagem em Viagens.</p>
     <ol class="steps">
       <li>No app <b>Atalhos</b>, toque em <b>+</b>. Toque no nome no alto, depois em <b>ⓘ</b> (Detalhes), e ative <b>Mostrar na Folha de Compartilhamento</b>.</li>
@@ -689,6 +693,6 @@ h2.sec+.list+details.later,.list+details.later{margin-top:26px}
 <div id="travou" hidden><p>O app demorou para abrir.</p><button type="button" id="travouok">Recarregar</button></div>
 <script>document.getElementById('travouok').addEventListener('click',function(){location.reload()});setTimeout(function(){var d=document.getElementById('date');if(d&&!d.textContent)document.getElementById('travou').hidden=false},8000)</script>
 <script src="vendor/supabase.min.js"></script>
-<script src="app.js?v=56"></script>
+<script src="app.js?v=57"></script>
 </body>
 </html>
