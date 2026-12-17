@@ -116,7 +116,7 @@ function row(t,ctx){const m=[];if(t.h)m.push(hora(t));if(t.d&&ctx!=='day')m.push
 function sec(title,list,ctx,cls){if(!list.length)return'';return`<h2 class="sec ${cls||''}">${title} <span>${list.length}</span></h2><ul class="list">${list.map(t=>row(t,ctx)).join('')}</ul>`}
 const loading=()=>mode==='loading'?'<p class="empty">Carregando…</p>':'';
 
-let hFeitasOpen=false;
+let hFeitasOpen=false,hSem=null;
 function vHoje(){if(mode==='loading')return void($('#hoje').innerHTML=loading());
   const td=today(),todas=[...S.tarefas.values()].filter(mine),all=todas.filter(isTask);
   const ag=todas.filter(t=>t.k==='e'&&t.d===td).sort(byTime);
@@ -139,9 +139,16 @@ function vHoje(){if(mode==='loading')return void($('#hoje').innerHTML=loading())
 /* faixa da semana e próximos compromissos, na tela Hoje */
 const fWd=new Intl.DateTimeFormat('pt-BR',{weekday:'short'});
 const eventosDe=d=>[...S.tarefas.values()].filter(t=>t.d===d&&mine(t)&&isEvent(t)).sort(byTime);
-function semana(td){let h='';for(let i=0;i<7;i++){const d=addDays(td,i),l=eventosDe(d),x=parse(d);
-    h+=`<button class="sd ${i?'':'td'}" data-sday="${d}" aria-label="${fLong.format(x)}, ${l.length} ${l.length===1?'compromisso':'compromissos'}"><small>${cap(fWd.format(x).replace('.','').slice(0,3))}</small><b>${x.getDate()}</b><span class="dots">${l.slice(0,3).map(t=>`<i class="p-${t.p} ${t.done?'o':''}"${corSt(t)}></i>`).join('')}</span></button>`}
-  return`<div class="semana">${h}</div>`}
+function semana(td){let h='';if(hSem&&(hSem<td||hSem>addDays(td,6)))hSem=null;
+  for(let i=0;i<7;i++){const d=addDays(td,i),l=eventosDe(d),x=parse(d);
+    h+=`<button class="sd ${i?'':'td'} ${d===hSem?'on':''}" data-hsel="${d}" aria-expanded="${d===hSem}" aria-label="${fLong.format(x)}, ${l.length} ${l.length===1?'compromisso':'compromissos'}"><small>${cap(fWd.format(x).replace('.','').slice(0,3))}</small><b>${x.getDate()}</b><span class="dots">${l.slice(0,3).map(t=>`<i class="p-${t.p} ${t.done?'o':''}"${corSt(t)}></i>`).join('')}</span></button>`}
+  let pop='';if(hSem){const l=eventosDe(hSem);
+    pop=`<div class="spop"><div class="sphead"><b>${esc(cap(fLong.format(parse(hSem))))}</b><button type="button" class="spx" data-hsel="" aria-label="Fechar">×</button></div>`
+     +(l.length?`<ul class="list">${l.map(arow).join('')}</ul>`:'<p class="spvazio">Nenhum compromisso neste dia.</p>')
+     +`<button type="button" class="splink" data-sday="${hSem}">Abrir na agenda →</button></div>`}
+  return`<div class="semana">${h}</div>${pop}`}
+/* dia aberto na faixa da semana: some ao tocar fora */
+document.addEventListener('click',e=>{if(!hSem||e.target.closest('.semana,.spop,.sheet'))return;hSem=null;if(view==='hoje')vHoje()});
 function proximos(td){return[...S.tarefas.values()].filter(t=>t.d&&t.d>td&&!t.done&&mine(t)&&isEvent(t)).sort(byTime).slice(0,3)}
 const PIN='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4h6l-1 6 3 3H7l3-3z"/><path d="M12 13v7"/></svg>';
 const avAtivos=td=>[...S.avisos.values()].filter(a=>!a.ate||a.ate>=td).sort((a,b)=>b.ct-a.ct);
@@ -658,7 +665,7 @@ $('#scopy').addEventListener('click',async()=>{const v=$('#surl').value;try{awai
 let sArm=false;$('#snew').addEventListener('click',()=>{if(!sArm){sArm=true;$('#snew').textContent='Toque de novo: o atalho antigo para de funcionar';setTimeout(()=>{sArm=false;$('#snew').textContent='Criar endereço novo'},4000);return}sArm=false;$('#snew').textContent='Criar endereço novo';openSiri(true)});
 
 let armed=null;
-document.addEventListener('click',e=>{const el=e.target.closest('[data-act],[data-go],[data-who],[data-day],[data-sday],[data-close],[data-nclose],[data-aclose],[data-undo],[data-xclose],#clear,#sempreopen');if(!el)return;
+document.addEventListener('click',e=>{const el=e.target.closest('[data-act],[data-go],[data-who],[data-day],[data-sday],[data-hsel],[data-close],[data-nclose],[data-aclose],[data-undo],[data-xclose],#clear,#sempreopen');if(!el)return;
   if(el.dataset.xclose!==undefined){el.closest('.sheet').hidden=true;return}
   if(el.id==='sempreopen')return openSempre();
   if(el.dataset.aclose!==undefined){recCancel=true;micStop();$('#ask').hidden=true;return}
@@ -670,7 +677,8 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-act],[dat
   if(el.dataset.go)return go(el.dataset.go);
   if(el.dataset.who){who=el.dataset.who;savePrefs();return render()}
   if(el.dataset.day){sel=el.dataset.day;return vAgenda()}
-  if(el.dataset.sday){sel=el.dataset.sday;cur=sel.slice(0,7);return go('agenda')}
+  if(el.dataset.hsel!==undefined){const d=el.dataset.hsel;hSem=d&&d!==hSem?d:null;return vHoje()}
+  if(el.dataset.sday){hSem=null;sel=el.dataset.sday;cur=sel.slice(0,7);return go('agenda')}
   const id=el.closest('li')?.dataset.id,a=el.dataset.act,li=el.closest('li');
   if(a&&a.startsWith('dev'))return devAct(a);
   if(a==='anew'){$('#avt').value='';$('#avd').value='';$('#sav').hidden=false;setTimeout(()=>$('#avt').focus(),50);return}
