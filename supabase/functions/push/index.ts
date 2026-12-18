@@ -39,9 +39,11 @@ function quando(d: string, h: string) {
   const dia = d === hojeSP() ? "hoje" : d === hojeSP(1) ? "amanhã" : d.slice(8, 10) + "/" + d.slice(5, 7);
   return dia + (h ? " às " + h : "");
 }
-async function enviar(pessoas: string[], payload: Record<string, unknown>) {
+// envia e conta quantos aparelhos receberam; "subs" diz quantos aparelhos deveriam receber
+async function enviarDetalhe(pessoas: string[], payload: Record<string, unknown>) {
   await config();
-  const { data: subs } = await admin.from("push_subs").select("endpoint,sub").in("pessoa", pessoas);
+  const { data: subs, error } = await admin.from("push_subs").select("endpoint,sub").in("pessoa", pessoas);
+  if (error) { console.error("push_subs", error.message); return { ok: 0, subs: 1 }; }
   let ok = 0;
   await Promise.all((subs ?? []).map(async (s) => {
     try {
@@ -53,7 +55,10 @@ async function enviar(pessoas: string[], payload: Record<string, unknown>) {
       else console.error("push falhou", code, String(e));
     }
   }));
-  return ok;
+  return { ok, subs: (subs ?? []).length };
+}
+async function enviar(pessoas: string[], payload: Record<string, unknown>) {
+  return (await enviarDetalhe(pessoas, payload)).ok;
 }
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...cors, "Content-Type": "application/json" } });
 
@@ -123,8 +128,20 @@ async function evento(req: Request, body: { tipo?: string; ids?: string[]; de?: 
 }
 
 async function marcar(chave: string) {
-  const { data } = await admin.from("notificados").upsert({ chave }, { onConflict: "chave", ignoreDuplicates: true }).select("chave");
+  const { data, error } = await admin.from("notificados").upsert({ chave }, { onConflict: "chave", ignoreDuplicates: true }).select("chave");
+  if (error) console.error("marcar", chave, error.message);
   return (data ?? []).length > 0;
+}
+// lembrete já marcado: envia e, se nenhum aparelho recebeu havendo inscrição, apaga a marca
+// para o cron do minuto seguinte tentar de novo (dentro da janela de 10 minutos de cada aviso)
+async function enviarMarcado(chave: string, pessoas: string[], payload: Record<string, unknown>) {
+  const r = await enviarDetalhe(pessoas, payload);
+  if (r.subs > 0 && r.ok === 0) {
+    const { error } = await admin.from("notificados").delete().eq("chave", chave);
+    if (error) console.error("desmarcar", chave, error.message);
+    else console.error("lembrete não entregue, nova tentativa no próximo minuto", chave);
+  }
+  return r.ok;
 }
 
 async function lembretes() {
@@ -143,9 +160,10 @@ async function lembretes() {
     const faixa = r.hf ? `Das ${r.h} às ${r.hf}` : `Às ${r.h}`;
     for (const off of avs) {
       const quando = at - off;
-      if (agora >= quando && agora < quando + 10 && await marcar(`${r.id}|${r.d}|${r.h}|av${off}`)) {
+      const chave = `${r.id}|${r.d}|${r.h}|av${off}`;
+      if (agora >= quando && agora < quando + 10 && await marcar(chave)) {
         const title = off === 0 ? "Agora: " + r.t : off === 1440 ? `Amanhã às ${r.h}: ${r.t}` : off >= 60 ? `Em ${off / 60} ${off === 60 ? "hora" : "horas"}: ${r.t}` : `Em ${off} min: ${r.t}`;
-        ok += await enviar(alvo, { title, body: `${faixa}, ${para}.`, url: r.k === "e" ? "./#agenda" : "./#hoje", tag: "lembrete-" + r.id + "-" + off });
+        ok += await enviarMarcado(chave, alvo, { title, body: `${faixa}, ${para}.`, url: r.k === "e" ? "./#agenda" : "./#hoje", tag: "lembrete-" + r.id + "-" + off });
       }
     }
   }
@@ -154,9 +172,10 @@ async function lembretes() {
     const em2 = hojeSP(2);
     const { data: cs } = await admin.from("contas").select("id,t,valor,venc,p").eq("pago", false).in("venc", [hoje, em2]);
     for (const c of cs ?? []) {
-      if (!(await marcar(`conta|${c.id}|${c.venc}|${c.venc === hoje ? "hoje" : "antes"}`))) continue;
+      const chave = `conta|${c.id}|${c.venc}|${c.venc === hoje ? "hoje" : "antes"}`;
+      if (!(await marcar(chave))) continue;
       const alvo = c.p === "ambos" ? ["ivan", "joyce"] : [c.p];
-      ok += await enviar(alvo, { title: c.venc === hoje ? `Vence hoje: ${c.t}` : `Vence em 2 dias: ${c.t}`, body: `${brl.format(Number(c.valor) || 0)}, vencimento ${dm(c.venc)}.`, url: "./#contas", tag: "conta-" + c.id });
+      ok += await enviarMarcado(chave, alvo, { title: c.venc === hoje ? `Vence hoje: ${c.t}` : `Vence em 2 dias: ${c.t}`, body: `${brl.format(Number(c.valor) || 0)}, vencimento ${dm(c.venc)}.`, url: "./#contas", tag: "conta-" + c.id });
     }
   }
   if (agora >= 7 * 60 && agora < 7 * 60 + 10) {
@@ -167,14 +186,19 @@ async function lembretes() {
       const minha = (r: { p: string }) => r.p === pessoa || r.p === "ambos";
       const l = (dia ?? []).filter(minha).sort((a, b) => (a.h || "99").localeCompare(b.h || "99"));
       const at = (atr ?? []).filter(minha).sort((a, b) => a.d.localeCompare(b.d));
-      if ((!l.length && !at.length) || !(await marcar(`resumo|${hoje}|${pessoa}`))) continue;
+      const chave = `resumo|${hoje}|${pessoa}`;
+      if ((!l.length && !at.length) || !(await marcar(chave))) continue;
       const partes: string[] = [];
       if (l.length) partes.push("Hoje: " + l.slice(0, 4).map((r) => r.t + (r.h ? (r.hf ? ` das ${r.h} às ${r.hf}` : " às " + r.h) : "")).join(", ") + (l.length > 4 ? ` e mais ${l.length - 4}` : "") + ".");
       if (at.length) partes.push(`${at.length > 1 ? at.length + " tarefas atrasadas" : "1 tarefa atrasada"}: ` + at.slice(0, 3).map((r) => r.t).join(", ") + (at.length > 3 ? ` e mais ${at.length - 3}` : "") + ".");
-      ok += await enviar([pessoa], { title: `Bom dia, ${n[pessoa]}!`, body: partes.join(" "), url: "./#hoje", tag: "resumo" });
+      ok += await enviarMarcado(chave, [pessoa], { title: `Bom dia, ${n[pessoa]}!`, body: partes.join(" "), url: "./#hoje", tag: "resumo" });
     }
   }
-  await admin.from("notificados").delete().lt("em", new Date(Date.now() - 3 * 864e5).toISOString());
+  // limpeza das marcas antigas uma vez por dia (madrugada), e não a cada minuto
+  if (agora >= 4 * 60 + 20 && agora < 4 * 60 + 30) {
+    const { error } = await admin.from("notificados").delete().lt("em", new Date(Date.now() - 3 * 864e5).toISOString());
+    if (error) console.error("limpeza notificados", error.message);
+  }
   return json({ ok });
 }
 
@@ -190,6 +214,6 @@ Deno.serve(async (req) => {
     return await evento(req, body);
   } catch (e) {
     console.error(e);
-    return json({ erro: String(e) }, 500);
+    return json({ erro: "interno" }, 500);
   }
 });

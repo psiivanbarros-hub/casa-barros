@@ -48,20 +48,6 @@ const modelosClaude = (v?: string) => (v || "claude-haiku-5-5").split(",").map((
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   try {
-    if (req.headers.get("x-diagnostico")) {
-      const { data: c } = await admin.from("config").select("k,v").in("k", ["cron_secret", "claude_model"]);
-      const cf = Object.fromEntries((c ?? []).map((r) => [r.k, r.v]));
-      if (req.headers.get("x-diagnostico") !== cf.cron_secret) return json({ erro: "proibido" }, 403);
-      const ck = Deno.env.get("ANTHROPIC_API_KEY");
-      if (!ck) return json({ temChave: false });
-      const db = await req.json().catch(() => ({}));
-      const teste = String(db.prompt || "Responda só com a palavra ok.").slice(0, 15000);
-      const docs = Array.isArray(db.arquivos) ? db.arquivos.slice(0, 2).map((a: { tipo: string; dados: string }) => a.tipo === "application/pdf" ? { type: "document", source: { type: "base64", media_type: "application/pdf", data: a.dados } } : { type: "image", source: { type: "base64", media_type: a.tipo, data: a.dados } }) : [];
-      const c2 = await claude(modelosClaude(cf.claude_model), ck, docs.length ? [...docs, { type: "text", text: teste }] : teste, db.prompt ? 1200 : 50);
-      let uso = null;
-      try { uso = JSON.parse(c2.raw).usage; } catch { /* segue */ }
-      return json({ provedor: "claude", temChave: true, model: c2.model, status: c2.status, uso, resposta: (c2.text || c2.raw).slice(0, 1500) });
-    }
     const jwt = (req.headers.get("Authorization") ?? "").replace(/^Bearer /, "");
     const { data: u } = await admin.auth.getUser(jwt);
     const email = u?.user?.email?.toLowerCase();
