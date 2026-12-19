@@ -747,7 +747,7 @@ function greet(){if(greeted)return;greeted=true;const td=today(),sm=ls.get('casa
   const un=[...S.mensagens.values()].filter(m=>m.ts>seen&&m.a!==me).sort((a,b)=>a.ts-b.ts);
   if(un.length&&view!=='chat'){const w=un[un.length-1];notify({who:w.a,title:un.length>1?`${un.length} mensagens novas`:P[w.a],body:w.t,go:'chat'})}
   else if(sm.d!==td&&new Date().getHours()>=5){const l=[...S.tarefas.values()].filter(t=>!t.done&&t.d===td&&forMe(t)).sort(byTime);
-    const ov=[...S.tarefas.values()].filter(t=>!t.done&&t.d&&t.d<td&&forMe(t)).length;
+    const ov=[...S.tarefas.values()].filter(t=>!t.done&&t.d&&t.d<td&&forMe(t)&&isTask(t)).length;
     if(l.length||ov){const h=new Date().getHours();notify({title:(h<12?'Bom dia':h<18?'Boa tarde':'Boa noite')+', '+P[me]+'!',body:(l.length?`Hoje: ${l.slice(0,3).map(t=>t.t+(t.h?' às '+t.h:'')).join(', ')}${l.length>3?` e mais ${l.length-3}`:''}.`:'Nada marcado para hoje.')+(ov?` ${ov} ${ov>1?'atrasadas':'atrasada'}.`:''),go:'hoje'})}}
   ls.set('casa.sum',{d:td});setTimeout(checkReminders,1500)}
 
