@@ -149,6 +149,13 @@ function semana(td){let h='';if(hSem&&(hSem<td||hSem>addDays(td,6)))hSem=null;
   return`<div class="semana">${h}</div>${pop}`}
 /* dia aberto na faixa da semana: some ao tocar fora */
 document.addEventListener('click',e=>{if(!hSem||e.target.closest('.semana,.spop,.sheet'))return;hSem=null;if(view==='hoje')vHoje()});
+/* botão X no topo de todas as janelas */
+{const XSVG='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+ document.querySelectorAll('.sheet').forEach(sh=>{const p=sh.querySelector('.panel'),sc=sh.querySelector('.scrim');
+  if(!p||!sc||p.querySelector('.pclose')||sh.id==='svc')return;
+  const at=['data-close','data-nclose','data-aclose','data-xclose'].find(x=>sc.hasAttribute(x))||'data-xclose';
+  const b=document.createElement('button');b.type='button';b.className='pclose';b.setAttribute(at,'');b.setAttribute('aria-label','Fechar');b.innerHTML=XSVG;
+  const hd=p.querySelector('.ncw');if(hd){b.classList.add('inl');hd.appendChild(b)}else{p.classList.add('hasx');p.prepend(b)}})}
 function proximos(td){return[...S.tarefas.values()].filter(t=>t.d&&t.d>td&&!t.done&&mine(t)&&isEvent(t)).sort(byTime).slice(0,3)}
 const PIN='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4h6l-1 6 3 3H7l3-3z"/><path d="M12 13v7"/></svg>';
 const avAtivos=td=>[...S.avisos.values()].filter(a=>!a.ate||a.ate>=td).sort((a,b)=>b.ct-a.ct);

@@ -277,7 +277,7 @@ details.old{margin-top:20px}details.old summary{cursor:pointer;color:var(--mut);
 .sheet[hidden]{display:none}
 html:has(.sheet:not([hidden])),html:has(.sheet:not([hidden])) body{overflow:hidden}
 .pclose{position:absolute;top:14px;right:14px;width:40px;height:40px;min-height:0;padding:0;border:0;border-radius:50%;background:var(--card);color:var(--mut);display:grid;place-items:center;cursor:pointer;z-index:1}
-#ssiri h2{padding-right:48px}
+#ssiri h2{padding-right:48px}.panel.hasx>h2{padding-right:48px}.pclose.inl{position:static;flex:none;margin-left:4px}.ncw #nclear{margin-left:auto}
 .scrim{position:absolute;inset:0;background:#2b253088}
 .panel{position:relative;width:100%;max-width:560px;max-height:92vh;max-height:calc(100dvh - env(safe-area-inset-top) - 12px);overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;background:var(--bg);border-radius:22px 22px 0 0;padding:22px 20px calc(20px + env(safe-area-inset-bottom));display:grid;gap:14px;animation:up .2s ease-out}
 @keyframes up{from{transform:translateY(40px);opacity:0}}
@@ -713,6 +713,6 @@ h2.sec+.list+details.later,.list+details.later{margin-top:26px}
 <div id="travou" hidden><p>O app demorou para abrir.</p><button type="button" id="travouok">Recarregar</button></div>
 <script>document.getElementById('travouok').addEventListener('click',function(){location.reload()});setTimeout(function(){var d=document.getElementById('date');if(d&&!d.textContent)document.getElementById('travou').hidden=false},8000)</script>
 <script src="vendor/supabase.min.js"></script>
-<script src="app.js?v=61"></script>
+<script src="app.js?v=62"></script>
 </body>
 </html>
