@@ -213,9 +213,9 @@ function devPos(p){const pl=DEV.plano[p],desde=(pl&&pl.desde)||0;let last=0,last
 function devDia(p){return devPos(p).dia}
 function devHoje(){return devDia(me)}
 async function loadDev(){if(!sb||!me)return;try{const[a,b]=await Promise.all([sb.from('dev_plano').select('id,inicio,dia,updated_at'),sb.from('dev_lido').select('pessoa,n,em')]);
-  if(a.error||b.error)throw a.error||b.error;DEV.plano=Object.fromEntries((a.data||[]).map(r=>[r.id,{inicio:r.inicio,dia:r.dia||1,desde:Date.parse(r.updated_at)||0}]));DEV.lidos=new Set();DEV.em={};for(const r of b.data||[]){const k=r.pessoa+'|'+r.n;DEV.lidos.add(k);DEV.em[k]=+r.em||0}
+  if(a.error||b.error)throw a.error||b.error;const antes=JSON.stringify([DEV.plano,DEV.em]);DEV.plano=Object.fromEntries((a.data||[]).map(r=>[r.id,{inicio:r.inicio,dia:r.dia||1,desde:Date.parse(r.updated_at)||0}]));DEV.lidos=new Set();DEV.em={};for(const r of b.data||[]){const k=r.pessoa+'|'+r.n;DEV.lidos.add(k);DEV.em[k]=+r.em||0}
   ls.set('casa.dev',{me,plano:DEV.plano,em:DEV.em});if(devHoje()&&!DEV.dados)devCarregar();
-  if(view==='dev'||view==='hoje')render()}catch(e){console.error(e)}}
+  if((view==='dev'||view==='hoje')&&JSON.stringify([DEV.plano,DEV.em])!==antes)render()}catch(e){console.error(e)}}
 {const c=ls.get('casa.dev',null);if(c&&c.plano){DEV.plano=c.plano;DEV.em=c.em||{};DEV.lidos=new Set(Object.keys(DEV.em))}}
 async function devCarregar(){if(DEV.dados||DEV.carregando)return;DEV.carregando=true;DEV.erro='';if(view==='dev')vDev();
   try{const[{data:k,error},res]=await Promise.all([sb.rpc('chave_devocional'),fetch('dados/devocional.bin')]);if(error||!k)throw new Error('chave');if(!res.ok)throw new Error('arquivo');
@@ -917,16 +917,17 @@ $('#fotoin').addEventListener('change',async e=>{const f=e.target.files&&e.targe
 
 /* ---------- dados e login ---------- */
 let channel=null,loadingAll=false;
+function iguais(a,b){if(a.size!==b.size)return false;for(const[id,o]of b){const v=a.get(id);if(!v||JSON.stringify(v)!==JSON.stringify(o))return false}return true}
 async function loadAll(){if(!sb||loadingAll)return;loadingAll=true;
   try{const[t,c,m,k,se,av,vg,vi]=await Promise.all([sb.from('tarefas').select('*'),sb.from('compras').select('*'),sb.from('mensagens').select('*').order('ts',{ascending:false}).limit(300),sb.from('contas').select('*'),sb.from('sempre').select('*'),sb.from('avisos').select('*'),sb.from('viagens').select('*'),sb.from('viagem_itens').select('*')]);
-    const er=[t,c,m,k,se,av,vg,vi].find(x=>x.error);if(er)throw er.error;loadDev();
+    let mudou=mode!=='db';const er=[t,c,m,k,se,av,vg,vi].find(x=>x.error);if(er)throw er.error;loadDev();
     for(const[col,res]of[['tarefas',t],['compras',c],['mensagens',m],['contas',k],['sempre',se],['avisos',av],['viagens',vg],['viagem_itens',vi]]){const old=S[col];const nw=new Map();for(const r of res.data)nw.set(r.id,clean(col,r.id,r));for(const it of fila)if(it.col===col){if(it.op==='del')nw.delete(it.id);else nw.set(it.id,clean(col,it.id,it.row))}
-      if(mode!=='loading')for(const id of nw.keys())if(!old.has(id)&&greeted)setTimeout(()=>onAdded(col,id),0);S[col]=nw}
-    mode='db';setStatus('ok');for(const x of [...S.compras.values()])if(x.done)del('compras',x.id);{const td=today();for(const x of [...S.avisos.values()])if(x.ate&&x.ate<td)del('avisos',x.id)}render();saveCache();greet();flush();vgAgBackfill()}
+      if(mode!=='loading')for(const id of nw.keys())if(!old.has(id)&&greeted)setTimeout(()=>onAdded(col,id),0);if(!mudou&&!iguais(old,nw))mudou=true;S[col]=nw}
+    mode='db';setStatus('ok');for(const x of [...S.compras.values()])if(x.done)del('compras',x.id);{const td=today();for(const x of [...S.avisos.values()])if(x.ate&&x.ate<td)del('avisos',x.id)}if(mudou){render();saveCache()}greet();flush();vgAgBackfill()}
   catch(e){console.error(e);setStatus('warn');if(mode==='loading'){mode='db';render()}}
   finally{loadingAll=false}}
 function subscribe(){if(channel)sb.removeChannel(channel);
-  const h=col=>p=>{const rid=(p.new&&p.new.id)||(p.old&&p.old.id);if(rid&&pendente(col,rid))return;if(p.eventType==='DELETE'){if(p.old&&p.old.id)S[col].delete(p.old.id)}else{const o=clean(col,p.new.id,p.new),nw=!S[col].has(o.id);S[col].set(o.id,o);if(p.eventType==='INSERT'&&nw)onAdded(col,o.id)}saveCache();render()};
+  const h=col=>p=>{const rid=(p.new&&p.new.id)||(p.old&&p.old.id);if(rid&&pendente(col,rid))return;if(p.eventType==='DELETE'){if(p.old&&p.old.id)S[col].delete(p.old.id)}else{const o=clean(col,p.new.id,p.new),ant=S[col].get(o.id),nw=!ant;if(ant&&JSON.stringify(ant)===JSON.stringify(o))return;S[col].set(o.id,o);if(p.eventType==='INSERT'&&nw)onAdded(col,o.id)}saveCache();render()};
   channel=sb.channel('casa');for(const col of ['tarefas','compras','mensagens','contas','sempre','avisos','viagens','viagem_itens'])channel.on('postgres_changes',{event:'*',schema:'public',table:col},h(col));
   for(const tb of ['dev_plano','dev_lido'])channel.on('postgres_changes',{event:'*',schema:'public',table:tb},()=>loadDev());
   channel.subscribe(st=>{if(st==='SUBSCRIBED')setStatus('ok');else if(st==='CHANNEL_ERROR'||st==='TIMED_OUT'||st==='CLOSED')setStatus('warn')})}
@@ -934,15 +935,25 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&me){flush
 addEventListener('online',()=>{if(me){flush();loadAll();subscribe()}});
 
 function setNames(){document.querySelectorAll('[data-name]').forEach(el=>el.textContent=P[el.dataset.name])}
+/* abre na hora com os dados guardados neste aparelho, enquanto o login é confirmado */
+let rapido='';
+function abreRapido(){try{if(!Object.keys(localStorage).some(k=>/^sb-.*-auth-token$/.test(k)))return}catch(e){return}
+  const c=ls.get('casa.eu',null);if(!c||!c.email||!Array.isArray(c.membros))return;const eu=c.membros.find(r=>String(r.email).toLowerCase()===c.email);if(!eu)return;
+  for(const r of c.membros)P[r.pessoa]=r.nome;me=eu.pessoa;if(!loadCache()){me='';return}
+  rapido=c.email;setNames();$('#login').hidden=true;$('#meinfo').textContent=`Entrou como ${P[me]} (${c.email})`;mode='db';const f=ls.get('casa.foto',null);if(f)showPhoto(f);render()}
+function fechaRapido(){if(!rapido)return;rapido='';me='';for(const c in S)S[c].clear()}
 async function enter(session){const email=(session.user.email||'').toLowerCase();
+  if(rapido&&rapido!==email)fechaRapido();const jaAberto=!!rapido;
+  if(jaAberto){loadPhoto();subscribe();loadAll();pushCheck();flush()}
   let{data,error}=await sb.from('membros').select('pessoa,nome,email');
   if(error&&semRede(error)){const c=ls.get('casa.eu',null);if(c&&c.email===email&&Array.isArray(c.membros)){data=c.membros;error=null}}
   const eu=(data||[]).find(r=>r.email.toLowerCase()===email);
   if(error&&semRede(error)){setStatus('warn');return showLogin('Sem internet para entrar agora. Abra de novo quando tiver conexão.')}
-  if(error||!eu){await sb.auth.signOut();return showLogin('Este e-mail não tem acesso ao Casa Barros.')}
+  if(error||!eu){fechaRapido();await sb.auth.signOut();return showLogin('Este e-mail não tem acesso ao Casa Barros.')}
   ls.set('casa.eu',{email,membros:data});
   for(const r of data)P[r.pessoa]=r.nome;me=eu.pessoa;setNames();
   $('#login').hidden=true;$('#meinfo').textContent=`Entrou como ${P[me]} (${email})`;
+  if(jaAberto){rapido='';return}
   if(loadCache()){mode='db';render()}
   loadPhoto();subscribe();loadAll();pushCheck();flush()}
 function showLogin(msg){$('#login').hidden=false;$('#lerr').textContent=msg||'';mode='loading';render()}
@@ -1022,14 +1033,15 @@ $('#refresh').addEventListener('click',async()=>{const b=$('#refresh');if(b.clas
   location.reload()});
 if('serviceWorker' in navigator){const hadSW=!!navigator.serviceWorker.controller;let reloading=false;
   navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(reg=>{const up=()=>reg.update().catch(()=>{});document.addEventListener('visibilitychange',()=>{if(!document.hidden)up()});setInterval(up,30*60e3)}).catch(()=>{});
-  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadSW&&!reloading){reloading=true;location.reload()}})}
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!hadSW||reloading)return;reloading=true;const vai=()=>{if(!document.querySelector('.sheet:not([hidden])'))location.reload();else setTimeout(vai,1500)};vai()})}
 navigator.serviceWorker&&navigator.serviceWorker.addEventListener('message',e=>{if(e.data&&e.data.go)go(e.data.go)});
 bellCount();go(location.hash.slice(1)||'hoje');
 async function start(){
   if(!window.supabase){setStatus('warn');return showLogin('Não foi possível carregar o app. Verifique a internet e abra de novo.')}
   sb=supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
-  const{data:{session}}=await sb.auth.getSession();
-  if(session)enter(session);else showLogin();
+  abreRapido();
+  const{data:{session},error:es}=await sb.auth.getSession();
+  if(session)enter(session);else if(rapido&&es&&(semRede(es)||/Retryable/i.test(es.name||''))){rapido='';setStatus('warn')}else{fechaRapido();showLogin()}
   sb.auth.onAuthStateChange((ev,s)=>{if(ev==='SIGNED_OUT'&&me){me='';showLogin()}});
 }
 start();

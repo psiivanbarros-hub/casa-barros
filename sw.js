@@ -1,12 +1,13 @@
-const CACHE = 'casa-v64';
-const SHELL = ['./', './index.html', './app.js?v=64', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './vendor/supabase.min.js'];
+const CACHE = 'casa-v65';
+const SHELL = ['./', './index.html', './app.js?v=65', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './vendor/supabase.min.js'];
 const CDN = [];
+const FONTES = 'casa-fontes'; // fica entre versões
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: 'reload' }))).then(() => c.addAll(CDN).catch(() => {}))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', (e) => {
-  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE && k !== FONTES).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
 self.addEventListener('fetch', (e) => {
   const req = e.request;
@@ -14,14 +15,20 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(req.url);
   if (url.hostname.endsWith('supabase.co')) return;
   if (url.origin === location.origin) {
-    // rede primeiro, para receber as atualizações; cache se estiver sem internet
-    const net = req.mode === 'navigate' ? fetch(req.url, { cache: 'no-cache' }) : fetch(req, { cache: 'no-cache' });
-    e.respondWith(net.then((r) => { if (r.ok) { const cp = r.clone(); caches.open(CACHE).then((c) => c.put(req, cp)); } return r; })
-      .catch(() => caches.match(req, { ignoreSearch: req.mode === 'navigate' }).then((r) => r || caches.match('./index.html'))));
+    // guardado primeiro, para abrir na hora; versões novas chegam pela troca do CACHE neste arquivo.
+    // A cópia é renovada em segundo plano, menos nos arquivos com ?v=, que nunca mudam.
+    e.respondWith(caches.open(CACHE).then(async (c) => {
+      const nav = req.mode === 'navigate';
+      const hit = await c.match(nav ? './index.html' : req);
+      const rede = () => fetch(nav ? req.url : req, { cache: 'no-cache' }).then((r) => { if (r.ok) c.put(nav ? './index.html' : req, r.clone()); return r; });
+      if (!hit) return rede();
+      if (!url.searchParams.has('v')) e.waitUntil(rede().catch(() => {}));
+      return hit;
+    }));
     return;
   }
   if (url.hostname === 'cdn.jsdelivr.net' || url.hostname.endsWith('googleapis.com') || url.hostname.endsWith('gstatic.com')) {
-    e.respondWith(caches.match(req).then((hit) => hit || fetch(req).then((r) => { const cp = r.clone(); caches.open(CACHE).then((c) => c.put(req, cp)); return r; })));
+    e.respondWith(caches.match(req).then((hit) => hit || fetch(req).then((r) => { const cp = r.clone(); caches.open(FONTES).then((c) => c.put(req, cp)); return r; })));
   }
 });
 self.addEventListener('push', (e) => {
