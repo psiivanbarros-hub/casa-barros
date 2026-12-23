@@ -126,15 +126,18 @@ function vHoje(){if(mode==='loading')return void($('#hoje').innerHTML=loading())
   const livre=!n&&!ag.length,prox=livre?proximos(td):[];
   const vg=vgHojeSel(td),vgOn=!!vg&&td>=vg.inicio,vgIds=new Set();if(vgOn)vItens(vg.id).forEach(x=>vgIds.add('vg-'+x.id).add('vg-'+x.id+'-s'));
   const agl=ag.filter(t=>!vgIds.has(t.id));
-  $('#hoje').innerHTML=semana(td)+(vgOn?vgHoje(vg,td):'')+`<div class="hero"><p class="big">${n?`${k} de ${n}`:ag.length?`${ag.length} ${ag.length>1?'compromissos':'compromisso'}`:'Dia livre'}</p>`
-   +(prox.length?`<p class="sub">nada marcado para hoje. Próximos:</p><ul class="prox">${prox.map(t=>`<li><button data-sday="${t.d}"${corSt(t)} class="p-${t.p}"><span class="pq"><span>${esc(relDay(t.d))}${t.h?' · '+esc(t.h):''}</span><span class="pw">${esc(P[t.p])}</span></span><span class="pt">${esc(t.t)}</span></button></li>`).join('')}</ul>`
-     :`<p class="sub">${n?(k===n?'tudo feito por hoje':'tarefas de hoje concluídas'):ag.length?'na agenda de hoje, nenhuma tarefa':'nada marcado para hoje. Toque em + para adicionar.'}</p>${livre?'':`<div class="bar"><i style="width:${n?Math.round(k/n*100):0}%"></i></div>`}`)
-   +`</div>`
-   +(vg&&!vgOn?vgHoje(vg,td):'')
-   +mural(td)
+  // tarefas do dia: título com anel de progresso; as concluídas ficam recolhidas numa linha
+  const C=43.98,anel=`<svg class="anel" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="7"/><circle class="on" cx="9" cy="9" r="7" stroke-dasharray="${(n?k/n*C:0).toFixed(2)} ${C}"/></svg>`;
+  const tarefasHj=n?`<h2 class="sec thj ${k===n?'fim':''}"><b>Tarefas de hoje</b><span>${k===n?'Tudo feito':`${k} de ${n}`}</span>${anel}</h2>`
+    +(open.length?`<ul class="list">${open.map(t=>row(t,'day')).join('')}</ul>`:'')
+    +(k?`<details class="old feitas" id="hfeitas" ${hFeitasOpen?'open':''}><summary>${k} ${k>1?'concluídas':'concluída'}</summary><ul class="list">${done.map(t=>row(t,'day')).join('')}</ul></details>`:''):'';
+  $('#hoje').innerHTML=semana(td)+mural(td)
+   +sec('Atrasadas',over,'list','warn')+tarefasHj
    +(agl.length?`<h2 class="sec">Agenda de hoje <span>${agl.length}</span></h2><ul class="list">${agl.map(arow).join('')}</ul>`:'')
-   +sec('Atrasadas',over,'list','warn')+sec(ag.length?'Tarefas para hoje':'Para hoje',open,'day')
-   +(k?`<details class="old" id="hfeitas" ${hFeitasOpen?'open':''}><summary>Feitas hoje (${k})</summary><ul class="list">${done.map(t=>row(t,'day')).join('')}</ul></details>`:'')
+   +(livre?`<div class="hero"><p class="big">Dia livre</p>`
+     +(prox.length?`<p class="sub">nada marcado para hoje. Próximos:</p><ul class="prox">${prox.map(t=>`<li><button data-sday="${t.d}"${corSt(t)} class="p-${t.p}"><span class="pq"><span>${esc(relDay(t.d))}${t.h?' · '+esc(t.h):''}</span><span class="pw">${esc(P[t.p])}</span></span><span class="pt">${esc(t.t)}</span></button></li>`).join('')}</ul>`
+       :'<p class="sub">nada marcado para hoje. Toque em + para adicionar.</p>')+'</div>':'')
+   +(vg?vgHoje(vg,td):'')
    +hojeCards(td)
    +`<button class="shopcard" data-go="compras"><span>${shop?`${shop} ${shop>1?'itens':'item'} na lista de compras`:'Lista de compras vazia'}</span><span aria-hidden="true">→</span></button>`
    +`<button class="avnew" data-act="anew">+ Aviso</button>`;
