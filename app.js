@@ -124,12 +124,15 @@ function vHoje(){if(mode==='loading')return void($('#hoje').innerHTML=loading())
   const open=tod.filter(t=>!t.done),done=tod.filter(t=>t.done),n=tod.length,k=done.length;
   const shop=[...S.compras.values()].filter(x=>!x.done).length;
   const livre=!n&&!ag.length,prox=livre?proximos(td):[];
-  $('#hoje').innerHTML=semana(td)+`<div class="hero"><p class="big">${n?`${k} de ${n}`:ag.length?`${ag.length} ${ag.length>1?'compromissos':'compromisso'}`:'Dia livre'}</p>`
+  const vg=vgHojeSel(td),vgOn=!!vg&&td>=vg.inicio,vgIds=new Set();if(vgOn)vItens(vg.id).forEach(x=>vgIds.add('vg-'+x.id).add('vg-'+x.id+'-s'));
+  const agl=ag.filter(t=>!vgIds.has(t.id));
+  $('#hoje').innerHTML=semana(td)+(vgOn?vgHoje(vg,td):'')+`<div class="hero"><p class="big">${n?`${k} de ${n}`:ag.length?`${ag.length} ${ag.length>1?'compromissos':'compromisso'}`:'Dia livre'}</p>`
    +(prox.length?`<p class="sub">nada marcado para hoje. Próximos:</p><ul class="prox">${prox.map(t=>`<li><button data-sday="${t.d}"${corSt(t)} class="p-${t.p}"><span class="pq"><span>${esc(relDay(t.d))}${t.h?' · '+esc(t.h):''}</span><span class="pw">${esc(P[t.p])}</span></span><span class="pt">${esc(t.t)}</span></button></li>`).join('')}</ul>`
      :`<p class="sub">${n?(k===n?'tudo feito por hoje':'tarefas de hoje concluídas'):ag.length?'na agenda de hoje, nenhuma tarefa':'nada marcado para hoje. Toque em + para adicionar.'}</p>${livre?'':`<div class="bar"><i style="width:${n?Math.round(k/n*100):0}%"></i></div>`}`)
    +`</div>`
+   +(vg&&!vgOn?vgHoje(vg,td):'')
    +mural(td)
-   +(ag.length?`<h2 class="sec">Agenda de hoje <span>${ag.length}</span></h2><ul class="list">${ag.map(arow).join('')}</ul>`:'')
+   +(agl.length?`<h2 class="sec">Agenda de hoje <span>${agl.length}</span></h2><ul class="list">${agl.map(arow).join('')}</ul>`:'')
    +sec('Atrasadas',over,'list','warn')+sec(ag.length?'Tarefas para hoje':'Para hoje',open,'day')
    +(k?`<details class="old" id="hfeitas" ${hFeitasOpen?'open':''}><summary>Feitas hoje (${k})</summary><ul class="list">${done.map(t=>row(t,'day')).join('')}</ul></details>`:'')
    +hojeCards(td)
@@ -335,6 +338,7 @@ const VICON={voo:VSVG('<path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-
   transfer:VSVG('<rect x="2" y="6" width="14" height="10" rx="2"/><path d="M16 9h3l3 3.5V16h-6"/><circle cx="6.5" cy="17.5" r="1.7"/><circle cx="17.5" cy="17.5" r="1.7"/>'),
   passeio:VSVG('<path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>'),
   gasto:VSVG('<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h3"/>')};
+const MALASVG=VSVG('<rect x="5" y="7" width="14" height="13" rx="2"/><path d="M9 7V4h6v3M9 11v5M15 11v5"/>');
 const VNOVO={voo:'Passagem',hosp:'Hospedagem',transfer:'Transfer',passeio:'Passeio',gasto:'Outro gasto'};
 const VINFO=['de','para','loc','cod','tel','link','n'];
 const VF={
@@ -384,11 +388,27 @@ function vProximo(v,it){const td=today(),ag=new Date(),hm=`${pad(ag.getHours())}
   for(const x of it){if(['voo','transfer','passeio','hosp'].includes(x.tipo)&&x.d)ev.push({x,d:x.d,h:x.h||'',lab:x.tipo==='hosp'?'Check-in':''});if(x.tipo==='hosp'&&x.d2)ev.push({x,d:x.d2,h:x.h2||'',lab:'Check-out'})}
   const f=ev.filter(e=>e.d>td||(e.d===td&&(!e.h||e.h>=hm))&&!(e.x.tipo==='passeio'&&e.x.feito)).sort((a,b)=>a.d.localeCompare(b.d)||(a.h||'99').localeCompare(b.h||'99'))[0];
   if(!f)return'';return`<button class="vnext" data-vg="edit" data-iid="${esc(f.x.id)}"><span class="vic">${VICON[f.x.tipo]}</span><span><small>Próximo${f.lab?' · '+f.lab:''}</small><b>${esc(f.x.t)}</b><em>${esc(vquando(f.d,f.h))}</em></span></button>`}
+function vDoDia(it,d){const l=[];for(const x of it){if(!['voo','hosp','transfer','passeio'].includes(x.tipo))continue;
+    if(x.d===d)l.push({x,h:x.h||'',lab:x.tipo==='hosp'?'Check-in':x.tipo==='passeio'?'':'1'});if(x.tipo==='hosp'&&x.d2===d)l.push({x,h:x.h2||'',lab:'Check-out',s:1})}
+  return l.sort((a,b)=>(a.h||'99').localeCompare(b.h||'99')||a.x.ct-b.x.ct)}
+const vLab=o=>o.lab==='1'?VNOVO[o.x.tipo]:o.lab;
+/* resumo da viagem na tela Hoje: a partir de 30 dias antes e durante a viagem */
+function vgHojeSel(td){return[...S.viagens.values()].filter(v=>v.inicio&&(v.fim||v.inicio)>=td&&ndias(td,v.inicio)<=30).sort((a,b)=>a.inicio.localeCompare(b.inicio)||a.ct-b.ct)[0]}
+function vgHoje(v,td){const it=vItens(v.id),em=td>=v.inicio,nd=vDias(v).length,mala=it.filter(x=>x.tipo==='mala'),falta=mala.filter(x=>!x.feito),n=em?ndias(v.inicio,td)+1:ndias(td,v.inicio);
+  const lk=(aba,ic,tit,sub)=>`<button class="vhl" data-vgo="${aba}" data-vid="${esc(v.id)}"><span class="vic">${ic}</span><span><b>${esc(tit)}</b>${sub?`<em>${esc(sub)}</em>`:''}</span></button>`;
+  let h=`<section class="vhoje"><button class="vhh" data-vgo="roteiro" data-vid="${esc(v.id)}"><span><small>Viagem</small><b>${esc(v.destino||v.nome||'Viagem')}</b></span><span class="vhn">${em?`Dia ${n}${nd>1?` de ${nd}`:''}`:n===1?'É amanhã':`Faltam <b>${n}</b> dias`}</span></button>`;
+  if(em){const l=vDoDia(it,td);
+    if(l.length)h+=`<ul class="list">${l.map(o=>vrow(o.x,vLab(o),o.s,1)).join('')}</ul>`;
+    else h+='<p class="vhv">Nada no roteiro para hoje.</p>'}
+  if(!em||n===1){const nomes=falta.slice(0,3).map(x=>x.t).join(', ')+(falta.length>3?` e mais ${falta.length-3}`:'');
+    h+=lk('mala',MALASVG,!mala.length?'Montar a mala':falta.length?`${falta.length===1?'Falta 1 item':`Faltam ${falta.length} itens`} na mala`:'Mala pronta',!mala.length?'A lista ainda está vazia':nomes)}
+  if(!em){const r=it.filter(x=>['voo','transfer','hosp'].includes(x.tipo)&&x.d&&x.d>=td).sort(vsort),x=r.find(y=>y.tipo==='voo')||r[0];
+    if(x)h+=lk('reservas',VICON[x.tipo],`${x.tipo==='voo'?'Embarque':x.tipo==='hosp'?'Check-in':'Transfer'}: ${x.t}`,vquando(x.d,x.h))}
+  return h+'</section>'}
 function vgRoteiro(v,it){const dias=vDias(v),td=today(),ev=it.filter(x=>['voo','hosp','transfer','passeio'].includes(x.tipo));let h='';
-  const doDia=d=>{const l=[];for(const x of ev){if(x.d===d)l.push({x,h:x.h||'',lab:x.tipo==='hosp'?'Check-in':x.tipo==='passeio'?'':'1'});if(x.tipo==='hosp'&&x.d2===d)l.push({x,h:x.h2||'',lab:'Check-out',s:1})}
-    return l.sort((a,b)=>(a.h||'99').localeCompare(b.h||'99')||a.x.ct-b.x.ct)};
+  const doDia=d=>vDoDia(ev,d);
   if(!dias.length)h+='<p class="empty">Coloque as datas da viagem para montar o roteiro dia a dia.</p>';
-  const lab=o=>o.lab==='1'?VNOVO[o.x.tipo]:o.lab;
+  const lab=vLab;
   dias.forEach((d,i)=>{const l=doDia(d);h+=`<section class="vday ${d===td?'td':''}"><h2 class="sec vdh ${d===td?'today':''}"><span>Dia ${i+1} · ${esc(vwd(d))}${d===td?' · hoje':''}</span><button class="vadd" data-vg="add" data-tipo="passeio" data-d="${d}" aria-label="Adicionar passeio no dia ${i+1}">+ Passeio</button></h2>${l.length?`<ul class="list">${l.map(o=>vrow(o.x,lab(o),o.s,1)).join('')}</ul>`:''}</section>`});
   const sem=ev.filter(x=>x.tipo==='passeio'&&(!x.d||(dias.length&&!dias.includes(x.d)))).sort(vsort);
   h+=`<h2 class="sec">Ideias sem dia <span>${sem.length||''}</span></h2>`+(sem.length?`<ul class="list">${sem.map(x=>vrow(x)).join('')}</ul>`:'<p class="empty sm">Guarde aqui passeios e restaurantes que ainda não têm dia.</p>')+`<button class="vadd" data-vg="add" data-tipo="passeio" data-d="">+ Ideia de passeio</button>`;
@@ -530,7 +550,7 @@ $('#videl').addEventListener('click',()=>{const x=S.viagem_itens.get(viEditing);
 /* cliques e formulários da tela */
 $('#vgbox').addEventListener('submit',e=>{const f=e.target.closest('[data-vgform]');if(!f)return;e.preventDefault();const inp=f.querySelector('input'),t=inp.value.trim();if(!t||!VG.sel)return;
   put('viagem_itens',{id:uid(),v:VG.sel,tipo:'mala',t,d:'',h:'',d2:'',h2:'',valor:0,local:'',info:{},feito:false,ct:Date.now(),by:me});render();setTimeout(()=>{const i=$('#vgbox [data-vgform] input');if(i)i.focus()},30)});
-$('#vgbox').addEventListener('click',async e=>{const el=e.target.closest('[data-vg]');if(!el)return;const a=el.dataset.vg,li=el.closest('[data-iid]'),iid=el.dataset.iid||(li&&li.dataset.iid),x=iid&&S.viagem_itens.get(iid),v=S.viagens.get(VG.sel);
+const vgClick=async e=>{const el=e.target.closest('[data-vg]');if(!el)return;const a=el.dataset.vg,li=el.closest('[data-iid]'),iid=el.dataset.iid||(li&&li.dataset.iid),x=iid&&S.viagem_itens.get(iid),v=S.viagens.get(VG.sel);
   if(a==='open'){VG.sel=el.dataset.vid;ls.set('casa.vgsel',VG.sel);scrollTo(0,0);return render()}
   if(a==='back'){VG.sel='';ls.set('casa.vgsel','');scrollTo(0,0);return render()}
   if(a==='nova')return openViagem(null);
@@ -546,7 +566,8 @@ $('#vgbox').addEventListener('click',async e=>{const el=e.target.closest('[data-
   if(a==='sugestao'&&v){const tem=new Set(vItens(v.id).filter(y=>y.tipo==='mala').map(y=>semKey(y.t)));let n=0,ct=Date.now();
     for(const t of MALA_SUG)if(!tem.has(semKey(t))){put('viagem_itens',{id:uid(),v:v.id,tipo:'mala',t,d:'',h:'',d2:'',h2:'',valor:0,local:'',info:{},feito:false,ct:ct+n,by:me});n++}
     render();return toast(n?`${n} ${n>1?'itens adicionados':'item adicionado'}`:'As sugestões já estão na lista')}
-  if(a==='copy'){try{await navigator.clipboard.writeText(el.dataset.txt);toast('Copiado: '+el.dataset.txt)}catch(_){toast(el.dataset.txt)}return}});
+  if(a==='copy'){try{await navigator.clipboard.writeText(el.dataset.txt);toast('Copiado: '+el.dataset.txt)}catch(_){toast(el.dataset.txt)}return}};
+$('#vgbox').addEventListener('click',vgClick);$('#hoje').addEventListener('click',vgClick);
 
 function vChat(){const box=$('#msgs');if(mode==='loading'){box.innerHTML=loading();return}
   const list=[...S.mensagens.values()].sort((a,b)=>a.ts-b.ts);
@@ -672,7 +693,7 @@ $('#scopy').addEventListener('click',async()=>{const v=$('#surl').value;try{awai
 let sArm=false;$('#snew').addEventListener('click',()=>{if(!sArm){sArm=true;$('#snew').textContent='Toque de novo: o atalho antigo para de funcionar';setTimeout(()=>{sArm=false;$('#snew').textContent='Criar endereço novo'},4000);return}sArm=false;$('#snew').textContent='Criar endereço novo';openSiri(true)});
 
 let armed=null;
-document.addEventListener('click',e=>{const el=e.target.closest('[data-act],[data-go],[data-who],[data-day],[data-sday],[data-hsel],[data-close],[data-nclose],[data-aclose],[data-undo],[data-xclose],#clear,#sempreopen');if(!el)return;
+document.addEventListener('click',e=>{const el=e.target.closest('[data-act],[data-go],[data-who],[data-day],[data-sday],[data-hsel],[data-vgo],[data-close],[data-nclose],[data-aclose],[data-undo],[data-xclose],#clear,#sempreopen');if(!el)return;
   if(el.dataset.xclose!==undefined){el.closest('.sheet').hidden=true;return}
   if(el.id==='sempreopen')return openSempre();
   if(el.dataset.aclose!==undefined){recCancel=true;micStop();$('#ask').hidden=true;return}
@@ -683,6 +704,7 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-act],[dat
   if(el.dataset.close!==undefined)return closeSheet();
   if(el.dataset.go)return go(el.dataset.go);
   if(el.dataset.who){who=el.dataset.who;savePrefs();return render()}
+  if(el.dataset.vgo){VG.sel=el.dataset.vid;VG.aba=el.dataset.vgo;ls.set('casa.vgsel',VG.sel);ls.set('casa.vgaba',VG.aba);go('viagens');return scrollTo(0,0)}
   if(el.dataset.day){sel=el.dataset.day;return vAgenda()}
   if(el.dataset.hsel!==undefined){const d=el.dataset.hsel;hSem=d&&d!==hSem?d:null;return vHoje()}
   if(el.dataset.sday){hSem=null;sel=el.dataset.sday;cur=sel.slice(0,7);return go('agenda')}
