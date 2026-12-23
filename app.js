@@ -73,27 +73,40 @@ if(!Array.isArray(fila))fila=[];
 const pendente=(col,id)=>fila.some(x=>x.k===col+'/'+id);
 const semRede=e=>!navigator.onLine||(/fetch|network|load failed|timed? ?out|abort/i.test(String(e&&(e.message||e)))&&!(e&&e.code));
 function filaSave(){ls.set('casa.fila',fila);syncUI()}
-function enfileira(col,id,op,row,novo){const k=col+'/'+id,i=fila.findIndex(x=>x.k===k&&x!==emVoo);
-  if(i>=0){const prev=fila.splice(i,1)[0];if(op==='del'&&prev.novo&&prev.op==='put'){filaSave();return}novo=novo||prev.novo}
+/* op: put = item inteiro (novo ou restaurado) · upd = só os campos que mudaram · del = excluir */
+function enfileira(col,id,op,row,novo){const k=col+'/'+id,meus=fila.filter(x=>x.k===k&&x!==emVoo);
+  if(op==='upd'){const u=meus[meus.length-1];if(u&&u.op!=='del'){u.row={...u.row,...row};filaSave();flush();return}}
+  else{const criando=meus.some(x=>x.novo&&x.op==='put');fila=fila.filter(x=>!meus.includes(x));if(op==='del'&&criando){filaSave();return}novo=novo||criando}
   fila.push({k,col,id,op,row,novo:!!novo});filaSave();flush()}
+/* campos (no formato do banco) que mudaram em relação à versão de partida */
+function mudancas(col,o,base){const a=toRow(col,o),b=toRow(col,base),p={};for(const k in a)if(k!=='id'&&k!=='updated_at'&&JSON.stringify(a[k])!==JSON.stringify(b[k]))p[k]=a[k];return p}
 function notifyNovo(col,id){if(col==='compras'){shopNew.push(id);clearTimeout(shopNT);shopNT=setTimeout(()=>{avisar('compra',shopNew);shopNew=[]},3000)}
   else if(col==='avisos')avisar('aviso',[id]);
   else if(col==='tarefas'||col==='mensagens'||col==='contas')avisar(col==='tarefas'?'tarefa':col==='contas'?'conta':'mensagem',[id])}
 async function flush(){if(flushing||!sb||!me||!fila.length){syncUI();return}flushing=true;let caiu=false;
-  try{while(fila.length){const it=emVoo=fila[0];let error=null;
-      try{({error}=it.op==='del'?await sb.from(it.col).delete().eq('id',it.id):await sb.from(it.col).upsert(it.row))}catch(e){error=e}
+  try{while(fila.length){const it=emVoo=fila[0];let error=null,linha;
+      try{({error}=it.op==='del'?await sb.from(it.col).delete().eq('id',it.id):it.op==='upd'?await sb.from(it.col).update(it.row).eq('id',it.id).select('*').then(r=>{linha=r.error?undefined:(r.data||[])[0]||null;return r}):await sb.from(it.col).upsert(it.row))}catch(e){error=e}
       emVoo=null;
       if(error&&semRede(error)){caiu=true;break}
       const j=fila.indexOf(it);if(j>=0)fila.splice(j,1);filaSave();
       if(error){console.error(error);toast('Não foi possível salvar uma alteração.');setTimeout(loadAll,1500);continue}
-      if(it.novo&&it.op==='put')notifyNovo(it.col,it.id)}}
+      if(it.novo&&it.op==='put')notifyNovo(it.col,it.id);
+      if(it.op==='upd'&&linha!==undefined)confirmado(it,linha)}}
   finally{emVoo=null;flushing=false}
   if(caiu){if(!offAviso){offAviso=true;toast('Sem internet. Fica guardado no celular e eu envio quando a conexão voltar.')}clearTimeout(flushT);flushT=setTimeout(flush,30000)}
   else if(offAviso&&!fila.length){offAviso=false;toast('Conexão de volta. Tudo sincronizado.')}
   syncUI()}
+/* depois de salvar só o que mudou, fica valendo a versão do servidor; se não existe mais, foi excluído pelo outro */
+function confirmado(it,linha){if(!linha)fila=fila.filter(x=>!(x.k===it.k&&x.op==='upd'));if(pendente(it.col,it.id))return filaSave();const at=S[it.col].get(it.id);
+  if(!linha){filaSave();if(!at)return;S[it.col].delete(it.id);toast('Esse item já tinha sido excluído')}
+  else{const o=clean(it.col,it.id,linha);if(!at||JSON.stringify(at)===JSON.stringify(o))return;S[it.col].set(it.id,o)}
+  saveCache();render()}
 function syncUI(){const el=$('#sync');if(!el)return;if(fila.length){el.className='pend';el.title=fila.length+(fila.length>1?' alterações esperando':' alteração esperando')+' a internet'}
   else if(el.className==='pend'){el.className='ok';el.title=''}}
-function put(col,obj,opt){const o=clean(col,obj.id,obj);localIds.add(o.id);S[col].set(o.id,o);render();saveCache();enfileira(col,o.id,'put',toRow(col,o),opt&&opt.novo)}
+function put(col,obj,opt){let o=clean(col,obj.id,obj);localIds.add(o.id);const at=S[col].get(o.id);
+  if(at&&!(opt&&opt.novo)){const b=opt&&opt.base&&opt.base.id===o.id?opt.base:at,p=mudancas(col,o,b);if(!Object.keys(p).length)return render();
+    o=clean(col,o.id,{...toRow(col,at),...p});S[col].set(o.id,o);render();saveCache();if('updated_at'in toRow(col,o))p.updated_at=new Date().toISOString();return enfileira(col,o.id,'upd',p)}
+  S[col].set(o.id,o);render();saveCache();enfileira(col,o.id,'put',toRow(col,o),opt&&opt.novo)}
 function del(col,id){S[col].delete(id);render();saveCache();enfileira(col,id,'del',null,false)}
 function avisar(tipo,ids){if(!ids.length)return;sb.functions.invoke('push',{body:{tipo,ids}}).catch(()=>{})}
 
@@ -521,20 +534,20 @@ $('#svc').addEventListener('click',e=>{const rm=e.target.closest('[data-vcrm]');
   const u=e.target.closest('[data-vcundo]');if(u){const m=vcHist[+u.dataset.vcundo];if(m&&m.undo){m.undo.slice().reverse().forEach(f=>f());m.undo=null;m.feitos=m.feitos.map(f=>f+' (desfeito)');render();vcRender();toast('Desfeito')}}});
 /* formulário da viagem */
 let vgEditing=null;
-function openViagem(v,foco){vgEditing=v?v.id:null;$('#vgtitle').textContent=v?'Editar viagem':'Nova viagem';$('#vgdel').hidden=!v;
+function openViagem(v,foco){vgEditing=v?v.id:null;aberto.v=v;$('#vgtitle').textContent=v?'Editar viagem':'Nova viagem';$('#vgdel').hidden=!v;
   $('#vgdest').value=v?v.destino:'';$('#vgnome').value=v?v.nome:'';$('#vgini').value=v?v.inicio:'';$('#vgfim').value=v?v.fim:'';
   $('#vgpes').value=v?v.pessoas:2;$('#vgcom').value=v&&v.comida?String(v.comida.toFixed(2)).replace('.',','):'';$('#vgnot').value=v?v.notas:'';
   $('#svg').hidden=false;setTimeout(()=>{const el=foco==='comida'?$('#vgcom'):!v?$('#vgdest'):null;if(el)el.focus()},60)}
 $('#vgf').addEventListener('submit',e=>{e.preventDefault();const destino=$('#vgdest').value.trim();if(!destino)return;const old=vgEditing&&S.viagens.get(vgEditing);
   let ini=$('#vgini').value,fim=$('#vgfim').value;if(ini&&fim&&fim<ini)[ini,fim]=[fim,ini];
   const o={id:vgEditing||uid(),destino,nome:$('#vgnome').value.trim(),inicio:ini,fim:fim||ini,pessoas:Math.max(1,Math.min(20,parseInt($('#vgpes').value)||2)),comida:parseValor($('#vgcom').value),notas:$('#vgnot').value.trim(),ct:old?old.ct:Date.now(),by:old?old.by:me};
-  put('viagens',o,{novo:!old});if(old)vItens(o.id).forEach(x=>{if(x.tipo!=='mala'&&x.tipo!=='gasto')vgAg(x)});$('#svg').hidden=true;if(!old){VG.sel=o.id;VG.aba='roteiro';ls.set('casa.vgsel',o.id)}render();toast(old?'Viagem atualizada':'Viagem criada')});
+  put('viagens',o,{novo:!old,base:aberto.v});if(old)vItens(o.id).forEach(x=>{if(x.tipo!=='mala'&&x.tipo!=='gasto')vgAg(x)});$('#svg').hidden=true;if(!old){VG.sel=o.id;VG.aba='roteiro';ls.set('casa.vgsel',o.id)}render();toast(old?'Viagem atualizada':'Viagem criada')});
 $('#vgdel').addEventListener('click',()=>{const v=S.viagens.get(vgEditing);if(!v)return;const it=vItens(v.id);
   it.forEach(x=>vdel(x));del('viagens',v.id);$('#svg').hidden=true;VG.sel='';ls.set('casa.vgsel','');render();
   toast('Viagem excluída',()=>{put('viagens',v);it.forEach(x=>vput(x));VG.sel=v.id;render()})});
 /* formulário de item (passagem, hospedagem, transfer, passeio, gasto) */
 let viEditing=null,viTipo='passeio';
-function openItem(tipo,x,dia){viTipo=x?x.tipo:tipo;viEditing=x?x.id:null;const f=VF[viTipo];if(!f)return;
+function openItem(tipo,x,dia){viTipo=x?x.tipo:tipo;viEditing=x?x.id:null;aberto.i=x;const f=VF[viTipo];if(!f)return;
   const fem=viTipo==='voo'||viTipo==='hosp';$('#vititle').textContent=(x?'Editar ':fem?'Nova ':'Novo ')+VNOVO[viTipo].toLowerCase();
   const val=k=>{if(!x)return k==='d'&&dia!==undefined?dia:'';if(VINFO.includes(k))return x.info[k]||'';if(k==='valor')return x.valor?String(x.valor.toFixed(2)).replace('.',','):'';return x[k]||''};
   let h='',half=[];const fld=([k,l,t,ph,req])=>{const v=esc(val(k)),p=ph?` placeholder="${esc(ph)}"`:'';
@@ -548,7 +561,7 @@ $('#vif').addEventListener('submit',e=>{e.preventDefault();const fm=new FormData
   const old=viEditing&&S.viagem_itens.get(viEditing),info={...(old?old.info:{})};for(const k of VINFO)if(fm.has(k))info[k]=g(k);
   let d=g('d'),d2=g('d2');if(viTipo==='hosp'&&d&&d2&&d2<d)[d,d2]=[d2,d];
   const o={id:viEditing||uid(),v:old?old.v:VG.sel,tipo:viTipo,t,d,h:g('h'),d2,h2:g('h2'),valor:parseValor(g('valor')),local:g('local'),info,feito:old?old.feito:false,ct:old?old.ct:Date.now(),by:old?old.by:me};
-  if(!o.v)return;vput(o,{novo:!old});$('#svi').hidden=true;render();toast(old?'Atualizado':VNOVO[viTipo]+(viTipo==='voo'||viTipo==='hosp'?' salva':' salvo'))});
+  if(!o.v)return;vput(o,{novo:!old,base:aberto.i});$('#svi').hidden=true;render();toast(old?'Atualizado':VNOVO[viTipo]+(viTipo==='voo'||viTipo==='hosp'?' salva':' salvo'))});
 $('#videl').addEventListener('click',()=>{const x=S.viagem_itens.get(viEditing);if(!x)return;vdel(x);$('#svi').hidden=true;render();toast('Removido',()=>vput(x))});
 /* cliques e formulários da tela */
 $('#vgbox').addEventListener('submit',e=>{const f=e.target.closest('[data-vgform]');if(!f)return;e.preventDefault();const inp=f.querySelector('input'),t=inp.value.trim();if(!t||!VG.sel)return;
@@ -601,9 +614,9 @@ function go(v){if(v==='contas'||v==='cecilia')v='casa';if(v==='devocional')v='de
 
 function complete(t){
   if(t.r&&t.d){const nx={...t,id:uid(),d:nextDate(t.d,t.r),done:false,doneAt:0,ct:Date.now()};
-    put('tarefas',{...t,r:'',done:true,doneAt:Date.now()});put('tarefas',nx);
-    return{msg:'Feita. Próxima: '+relDay(nx.d),undo:()=>{del('tarefas',nx.id);put('tarefas',t)}}}
-  put('tarefas',{...t,done:true,doneAt:Date.now()});return{msg:'Tarefa concluída',undo:()=>put('tarefas',t)}}
+    const nt={...t,r:'',done:true,doneAt:Date.now()};put('tarefas',nt);put('tarefas',nx);
+    return{msg:'Feita. Próxima: '+relDay(nx.d),undo:()=>{del('tarefas',nx.id);put('tarefas',t,{base:nt})}}}
+  const nt={...t,done:true,doneAt:Date.now()};put('tarefas',nt);return{msg:'Tarefa concluída',undo:()=>put('tarefas',t,{base:nt})}}
 function toggle(id){const t=S.tarefas.get(id);if(!t)return;
   if(t.done)return put('tarefas',{...t,done:false,doneAt:0});const r=complete(t);toast(r.msg,r.undo)}
 
@@ -623,7 +636,8 @@ function fModo(m){fmode=m;const ev=m==='e';document.querySelectorAll('[data-fk]'
   if(!$('#ft').dataset.ph)$('#ft').placeholder=ev?'Ex.: consulta, aula, reunião':'Ex.: pagar a conta de luz';
   if(ev&&!$('#fd').value)$('#fd').value=view==='agenda'?sel:today()}
 document.querySelector('.fkind').addEventListener('click',e=>{const b=e.target.closest('[data-fk]');if(b)fModo(b.dataset.fk)});
-function openSheet(t,preset){editing=t?t.id:null;fEdit=!!t;$('#ft').dataset.ph='';$('#fdel').hidden=!t;$('#fk').checked=!!t&&t.k==='te';
+const aberto={};
+function openSheet(t,preset){editing=t?t.id:null;aberto.f=t;fEdit=!!t;$('#ft').dataset.ph='';$('#fdel').hidden=!t;$('#fk').checked=!!t&&t.k==='te';
   $('#ft').value=t?t.t:'';$('#fd').value=t?t.d:(view==='agenda'?sel:view==='hoje'?today():'');$('#fh').value=t?t.h:'';$('#fhf').value=t?t.hf:'';avSet(t?avList(t):AVPAD);
   const p=t?t.p:(who==='todos'?'ambos':who);document.querySelectorAll('[name=fp]').forEach(r=>r.checked=r.value===p);
   corSet(t?t.cor:'');$('#fc').value=t?(CATS.includes(t.c)?t.c:''):(preset&&preset.c)||'';$('#fr').value=t?t.r:'';$('#fn').value=t?t.n:'';
@@ -646,7 +660,7 @@ $('#f').addEventListener('submit',e=>{e.preventDefault();pkClose();const title=$
   if(fmode==='e'&&!d)return toast('Escolha o dia do compromisso.');
   const k=fmode==='e'?($('#fk').checked?'te':'e'):(old&&old.k==='te'?'te':'t');
   const o={id:editing||uid(),t:title,d,h,hf,av,k,p:(document.querySelector('[name=fp]:checked')||{}).value||'ambos',c:$('#fc').value,r,n:$('#fn').value.trim(),cor:corGet(),done:old?old.done:false,doneAt:old?old.doneAt:0,ct:old?old.ct:Date.now(),by:old?old.by:me};
-  put('tarefas',o,{novo:!old});closeSheet();toast(fmode==='e'?(old?'Compromisso atualizado':k==='te'?'Compromisso marcado e colocado nas tarefas':'Compromisso marcado'):(old?'Tarefa atualizada':'Tarefa criada'))});
+  put('tarefas',o,{novo:!old,base:aberto.f});closeSheet();toast(fmode==='e'?(old?'Compromisso atualizado':k==='te'?'Compromisso marcado e colocado nas tarefas':'Compromisso marcado'):(old?'Tarefa atualizada':'Tarefa criada'))});
 $('#fdel').addEventListener('click',()=>{const t=S.tarefas.get(editing);if(!t)return;del('tarefas',t.id);closeSheet();toast('Tarefa excluída',()=>put('tarefas',t))});
 $('#undo').addEventListener('click',()=>{const f=undoFn;undoFn=null;$('#toast').classList.remove('on');if(f)f()});
 $('#q').addEventListener('input',e=>{q=e.target.value;vTarefas()});
@@ -661,13 +675,13 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('#sheet').hid
 /* ---------- formulários: conta, Cecília, de sempre ---------- */
 let kEditing=null;
 $('#kr').innerHTML=Object.entries(RC).map(([k,v])=>`<option value="${k}">${v}</option>`).join('');
-function openConta(c){kEditing=c?c.id:null;$('#ktitle').textContent=c?'Editar conta':'Nova conta';$('#kdel').hidden=!c;
+function openConta(c){kEditing=c?c.id:null;aberto.k=c;$('#ktitle').textContent=c?'Editar conta':'Nova conta';$('#kdel').hidden=!c;
   $('#kt').value=c?c.t:'';$('#kv').value=c&&c.valor?String(c.valor.toFixed(2)).replace('.',','):'';$('#kd').value=c?c.venc:'';$('#kr').value=c?c.r:'m';$('#kn').value=c?c.n:'';
   const p=c?c.p:'ambos';document.querySelectorAll('[name=kp]').forEach(r=>r.checked=r.value===p);
   $('#skc').hidden=false;setTimeout(()=>{if(!c)$('#kt').focus()},60)}
 $('#kf').addEventListener('submit',e=>{e.preventDefault();const t=$('#kt').value.trim();if(!t)return;const old=kEditing&&S.contas.get(kEditing);
   const o={id:kEditing||uid(),t,valor:parseValor($('#kv').value),venc:$('#kd').value||today(),r:$('#kr').value,p:(document.querySelector('[name=kp]:checked')||{}).value||'ambos',n:$('#kn').value.trim(),pago:old?old.pago:false,pagoEm:old?old.pagoEm:0,ct:old?old.ct:Date.now(),by:old?old.by:me};
-  put('contas',o,{novo:!old});$('#skc').hidden=true;toast(old?'Conta atualizada':'Conta salva')});
+  put('contas',o,{novo:!old,base:aberto.k});$('#skc').hidden=true;toast(old?'Conta atualizada':'Conta salva')});
 $('#kdel').addEventListener('click',()=>{const c=S.contas.get(kEditing);if(!c)return;del('contas',c.id);$('#skc').hidden=true;toast('Conta excluída',()=>put('contas',c))});
 function nextVenc(d,r){if(r==='a'){const x=parse(d);x.setFullYear(x.getFullYear()+1);return iso(x)}return nextDate(d,'m')}
 function payConta(id){const c=S.contas.get(id);if(!c)return;
@@ -921,7 +935,7 @@ function iguais(a,b){if(a.size!==b.size)return false;for(const[id,o]of b){const 
 async function loadAll(){if(!sb||loadingAll)return;loadingAll=true;
   try{const[t,c,m,k,se,av,vg,vi]=await Promise.all([sb.from('tarefas').select('*'),sb.from('compras').select('*'),sb.from('mensagens').select('*').order('ts',{ascending:false}).limit(300),sb.from('contas').select('*'),sb.from('sempre').select('*'),sb.from('avisos').select('*'),sb.from('viagens').select('*'),sb.from('viagem_itens').select('*')]);
     let mudou=mode!=='db';const er=[t,c,m,k,se,av,vg,vi].find(x=>x.error);if(er)throw er.error;loadDev();
-    for(const[col,res]of[['tarefas',t],['compras',c],['mensagens',m],['contas',k],['sempre',se],['avisos',av],['viagens',vg],['viagem_itens',vi]]){const old=S[col];const nw=new Map();for(const r of res.data)nw.set(r.id,clean(col,r.id,r));for(const it of fila)if(it.col===col){if(it.op==='del')nw.delete(it.id);else nw.set(it.id,clean(col,it.id,it.row))}
+    for(const[col,res]of[['tarefas',t],['compras',c],['mensagens',m],['contas',k],['sempre',se],['avisos',av],['viagens',vg],['viagem_itens',vi]]){const old=S[col];const nw=new Map();for(const r of res.data)nw.set(r.id,clean(col,r.id,r));for(const it of fila)if(it.col===col){if(it.op==='del')nw.delete(it.id);else if(it.op==='upd'){const b=nw.get(it.id);if(b)nw.set(it.id,clean(col,it.id,{...toRow(col,b),...it.row}))}else nw.set(it.id,clean(col,it.id,it.row))}
       if(mode!=='loading')for(const id of nw.keys())if(!old.has(id)&&greeted)setTimeout(()=>onAdded(col,id),0);if(!mudou&&!iguais(old,nw))mudou=true;S[col]=nw}
     mode='db';setStatus('ok');for(const x of [...S.compras.values()])if(x.done)del('compras',x.id);{const td=today();for(const x of [...S.avisos.values()])if(x.ate&&x.ate<td)del('avisos',x.id)}if(mudou){render();saveCache()}greet();flush();vgAgBackfill()}
   catch(e){console.error(e);setStatus('warn');if(mode==='loading'){mode='db';render()}}

@@ -1,5 +1,5 @@
-const CACHE = 'casa-v65';
-const SHELL = ['./', './index.html', './app.js?v=65', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './vendor/supabase.min.js'];
+const CACHE = 'casa-v66';
+const SHELL = ['./', './index.html', './app.js?v=66', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './vendor/supabase.min.js'];
 const CDN = [];
 const FONTES = 'casa-fontes'; // fica entre versões
 
